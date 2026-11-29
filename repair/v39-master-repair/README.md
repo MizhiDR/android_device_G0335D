@@ -9,3 +9,6 @@ Log-grounded repair audit, a defensive Zygote GID patch, and subsequent post-pat
 - [Log signature scanner](diagnostics/scan_logs.sh): quick scanner for new captures.
 
 **Status:** This branch contains diagnostic documentation and a defensive framework patch. It is not a compiled ROM and has not been flashed or hardware-acceptance tested. The remaining service/package and hardware issues are documented, not falsely marked fixed.
+
+
+- [Prebuilt audit helper](diagnostics/audit_prebuilts.sh): read-only check for expected Qualcomm APK DEX entries and key vendor/system payload paths from the after.txt diagnosis. Path assumptions are documented; it does not modify files.
