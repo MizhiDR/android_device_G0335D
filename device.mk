@@ -382,3 +382,17 @@ PRODUCT_PACKAGES += \
 # camera.msm8996.so (system/lib/hw, 32-bit) needs this at dlopen time
 PRODUCT_COPY_FILES += \
     vendor/gree/g0335d/vendor/lib/libarcsoft_high_dynamic_range.so:system/lib/libarcsoft_high_dynamic_range.so
+
+# Clean fixes (v47)
+# LatinIME: use AOSP keyboard (no Google lib)
+PRODUCT_PACKAGES += \
+    LatinIME
+
+# MediaProfiles: ensure media profiles XML is present
+PRODUCT_COPY_FILES += \
+    frameworks/av/media/libmedia/media_profiles.xml:$(TARGET_OUT)/etc/media_profiles.xml
+
+# Disable QTI dataservices that crash on missing classes
+PRODUCT_PROPERTY_OVERRIDES += \
+    persist.vendor.qti.tether.disable=1 \
+    persist.vendor.dpm.disable=1
