@@ -12,3 +12,6 @@ Log-grounded repair audit, a defensive Zygote GID patch, and subsequent post-pat
 
 
 - [Prebuilt audit helper](diagnostics/audit_prebuilts.sh): read-only check for expected Qualcomm APK DEX entries and key vendor/system payload paths from the after.txt diagnosis. Path assumptions are documented; it does not modify files.
+
+
+- [v40 source packaging repair](V40_SOURCE_REPAIR.md): mandatory Qualcomm Java prebuilts correction based on after.txt.
