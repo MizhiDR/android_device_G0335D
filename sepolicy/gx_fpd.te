@@ -20,7 +20,7 @@ allow gx_fpd self:capability { dac_override dac_read_search };
 allow gx_fpd kernel:system module_request;
 
 # allow TEE
-allow gx_fpd tee_device:chr_file { open read ioctl write };
+allow gx_fpd tee_device:chr_file { open read ioctl write getattr };
 
 # allow gx_fpd_device
 allow gx_fpd gx_fpd_device:file { create_file_perms };
@@ -39,7 +39,7 @@ allow gx_fpd gx_fpd_data_file:file { create_file_perms };
 allow gx_fpd gx_fpd_data_file:chr_file { rw_file_perms setattr };
 r_dir_file(gx_fpd, gx_fpd_data_file)
 allow gx_fpd gx_fpd_data_file:dir ra_dir_perms;
-allow gx_fpd gx_fpd_data_file:dir { create setattr };
+allow gx_fpd gx_fpd_data_file:dir create_dir_perms;
 
 # allow gx_fpd_lib_file
 allow gx_fpd gx_fpd_lib_file:file { create_file_perms getattr read };
@@ -52,6 +52,18 @@ allow gx_fpd gx_fp_lib_file:chr_file { rw_file_perms setattr };
 
 # allow system_file
 allow gx_fpd system_file:file rx_file_perms;
+
+# Goodix TA: the vendor makefile installs goodixfp.mdt/.b0x under
+# /system/etc/firmware, which device/qcom labels firmware_file.
+# gx_fpd looks in /firmware/image first, then /system/etc/firmware.
+allow gx_fpd firmware_file:dir r_dir_perms;
+allow gx_fpd firmware_file:file r_file_perms;
+
+# the 8.1 fingerprint HIDL service (fps_hal, u:r:hal_fingerprint_default)
+# loads gxfingerprint.default.so and drives this daemon over goodix.fp
+allow hal_fingerprint_default gx_fpd_service:service_manager find;
+binder_call(hal_fingerprint_default, gx_fpd);
+allow hal_fingerprint_default ion_device:chr_file rw_file_perms;
 
 # Need to add auth tokens to KeyStore
 use_keystore(gx_fpd)
