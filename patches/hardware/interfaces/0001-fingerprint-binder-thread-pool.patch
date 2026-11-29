@@ -1,0 +1,81 @@
+From 7439446d447918ccf1ef4cd041093817c5b186e1 Mon Sep 17 00:00:00 2001
+From: MizhiDR <28851784+MizhiDR@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 01:29:19 +0800
+Subject: [PATCH] fingerprint: start a binder thread pool in the 2.1 service
+
+The Goodix HAL shipped with this device is a 7.1 blob
+(fingerprint.qcom.so + libfp_client.so). It is loaded in-process by the
+2.1 HIDL service and talks to the gx_fpd daemon over /dev/binder: gx_fpd
+registers a client object and pushes every ACQUIRED / ENROLL_RESULT back
+to it as a one-way transaction.
+
+HIDL only pumps /dev/hwbinder, so this process had no thread reading
+/dev/binder at all. The kernel queued the callbacks on the client node
+and nobody ever drained them: with the daemon reporting 100% enroll the
+framework received zero callbacks and the UI stayed on the "touch the
+sensor" screen forever.
+
+Observed on GREE G0335D (msm8996, LineageOS 15.1):
+
+  grep -c 'pending async transaction' /sys/kernel/debug/binder/proc/<hal pid>
+  66
+
+  number of 'client notifyCallback' lines in the gx_fpd log
+  67
+
+Starting a binder thread pool in main() drains those transactions and the
+callbacks arrive normally: pending drops to 0, enroll completes, and the
+template is finally written to /data/system/users/0/fpdata.
+
+libbinder is needed in LOCAL_SHARED_LIBRARIES. The vendor_available build
+of it resolves to the already-loaded /system/lib64/libbinder.so, i.e. the
+same instance the blob is using.
+
+Change-Id: Ia7aeb0ce6dca2c60a313702271e0c23ab62416a6
+---
+ biometrics/fingerprint/2.1/default/Android.mk  | 1 +
+ biometrics/fingerprint/2.1/default/service.cpp | 9 +++++++++
+ 2 files changed, 10 insertions(+)
+
+diff --git a/biometrics/fingerprint/2.1/default/Android.mk b/biometrics/fingerprint/2.1/default/Android.mk
+index f02db94..5943e69 100644
+--- a/biometrics/fingerprint/2.1/default/Android.mk
++++ b/biometrics/fingerprint/2.1/default/Android.mk
+@@ -12,6 +12,7 @@ LOCAL_SRC_FILES := \
+ LOCAL_SHARED_LIBRARIES := \
+     libcutils \
+     liblog \
++    libbinder \
+     libhidlbase \
+     libhidltransport \
+     libhardware \
+diff --git a/biometrics/fingerprint/2.1/default/service.cpp b/biometrics/fingerprint/2.1/default/service.cpp
+index 1697c07..0aa0cfc 100644
+--- a/biometrics/fingerprint/2.1/default/service.cpp
++++ b/biometrics/fingerprint/2.1/default/service.cpp
+@@ -17,6 +17,7 @@
+ #define LOG_TAG "android.hardware.biometrics.fingerprint@2.1-service"
+ 
+ #include <android/log.h>
++#include <binder/ProcessState.h>
+ #include <hidl/HidlSupport.h>
+ #include <hidl/HidlTransportSupport.h>
+ #include <android/hardware/biometrics/fingerprint/2.1/IBiometricsFingerprint.h>
+@@ -30,6 +31,14 @@ using android::hardware::joinRpcThreadpool;
+ using android::sp;
+ 
+ int main() {
++    // The Goodix HAL is a 7.1 blob: it registers a callback object over
++    // /dev/binder and the daemon pushes every ACQUIRED/ENROLL_RESULT to it as
++    // a one-way transaction. HIDL only pumps /dev/hwbinder, so without a
++    // binder thread pool in this process those transactions sit in the kernel
++    // queue forever (seen as pending async transactions on the client node)
++    // and the framework never gets a single callback.
++    android::ProcessState::self()->startThreadPool();
++
+     android::sp<IBiometricsFingerprint> bio = BiometricsFingerprint::getInstance();
+ 
+     configureRpcThreadpool(1, true /*callerWillJoin*/);
+-- 
+2.25.1
+

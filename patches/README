@@ -3,3 +3,21 @@ This is patch directory
 cd WORKING_DIR
 sh device/gree/g0335d/patches/install.sh
 sh device/gree/g0335d/patches/uninstall.sh
+
+Patches by target tree
+-----------------------
+
+system/sepolicy, device/qcom/sepolicy
+    cm-14.1 policyvers bump, needed before the prebuilt policy is linked.
+
+frameworks/base
+    ConsumerIrManager / RemoteIrService, used by the IR blaster.
+
+hardware/interfaces
+    biometrics/fingerprint/2.1/default: start a /dev/binder thread pool in
+    the HIDL service.  The Goodix fingerprint HAL is a 7.1 blob that
+    registers its callback over /dev/binder, while HIDL only pumps
+    /dev/hwbinder, so without this the daemon's ACQUIRED/ENROLL_RESULT
+    transactions queue up in the kernel and the framework never sees a
+    single callback (enroll stalls at the "touch the sensor" screen).
+    Required for any build that keeps the prebuilt Goodix HAL.
