@@ -254,6 +254,10 @@ on boot
     # bond0 used by FST Manager
     chown wifi wifi /sys/class/net/bond0/bonding/queue_id
 
+    # Force WiFi PCIe out of D3 (cnss_wlan_pci refuses power state change)
+    # Path: 0000:01:00.0 is the QCA6174 WiFi card
+    write /sys/bus/pci/devices/0000:01:00.0/power/control on
+
 # msm specific files that need to be created on /data
 on post-fs-data
     # NFC
