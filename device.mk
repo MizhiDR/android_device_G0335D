@@ -388,9 +388,6 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     LatinIME
 
-# MediaProfiles: ensure media profiles XML is present
-PRODUCT_COPY_FILES += \
-
 # Disable QTI dataservices that crash on missing classes
 PRODUCT_PROPERTY_OVERRIDES += \
     persist.vendor.qti.tether.disable=1 \
