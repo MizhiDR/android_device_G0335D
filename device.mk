@@ -390,7 +390,6 @@ PRODUCT_PACKAGES += \
 
 # MediaProfiles: ensure media profiles XML is present
 PRODUCT_COPY_FILES += \
-    frameworks/av/media/libmedia/media_profiles.xml:$(TARGET_OUT)/etc/media_profiles.xml
 
 # Disable QTI dataservices that crash on missing classes
 PRODUCT_PROPERTY_OVERRIDES += \
