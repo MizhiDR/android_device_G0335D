@@ -5,3 +5,10 @@
 /dev/gf66xx-spi     u:object_r:gx_fpd_device:s0
 /dev/ttyACM[0-9]*   u:object_r:gx_fpd_device:s0
 /dev/goodix_fp*     u:object_r:gx_fpd_device:s0
+
+# RIL
+/system/bin/rild u:object_r:rild_exec:s0
+/system/bin/rild_wrapper.sh u:object_r:rild_exec:s0
+
+# Goodix fingerprint (vendor path)
+/vendor/bin/gx_fpd u:object_r:gx_fpd_exec:s0
