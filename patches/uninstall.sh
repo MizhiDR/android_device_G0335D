@@ -2,7 +2,7 @@ echo $1
 rootdirectory="$PWD"
 # ---------------------------------
 
-dirs="system/sepolicy device/qcom/sepolicy frameworks/base"
+dirs="system/sepolicy device/qcom/sepolicy frameworks/base hardware/interfaces"
 
 for dir in $dirs ; do
 	cd $rootdirectory
