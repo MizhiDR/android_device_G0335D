@@ -927,33 +927,22 @@ service amp_unload /system/bin/amploader -u
     disabled
     oneshot
 
-service p2p_supplicant /system/bin/wpa_supplicant \
-    -ip2p0 -Dnl80211 -c/data/misc/wifi/p2p_supplicant.conf \
-    -I/system/etc/wifi/p2p_supplicant_overlay.conf -N \
-    -iwlan0 -Dnl80211 -c/data/misc/wifi/wpa_supplicant.conf \
-    -I/system/etc/wifi/wpa_supplicant_overlay.conf \
-    -O/data/misc/wifi/sockets -puse_p2p_group_interface=1 -dd \
-    -e/data/misc/wifi/entropy.bin -g@android:wpa_wlan0
-#   we will start as root and wpa_supplicant will switch to user wifi
-#   after setting up the capabilities required for WEXT
-#   user wifi
-#   group wifi inet keystore
-    class main
-    socket wpa_wlan0 dgram 660 wifi wifi
-    disabled
-    oneshot
+# 8.1: P2P is served by the same wpa_supplicant HIDL process defined below.
+# The legacy p2p_supplicant service pointed at /system/bin/wpa_supplicant,
+# which no longer exists in 8.1 (binary moved to /vendor/bin/hw).
 
-service wpa_supplicant /system/bin/wpa_supplicant \
-    -iwlan0 -Dnl80211 -c/data/misc/wifi/wpa_supplicant.conf \
-    -I/system/etc/wifi/wpa_supplicant_overlay.conf \
-    -O/data/misc/wifi/sockets -dd \
-    -e/data/misc/wifi/entropy.bin -g@android:wpa_wlan0
-    #   we will start as root and wpa_supplicant will switch to user wifi
-    #   after setting up the capabilities required for WEXT
-    #   user wifi
-    #   group wifi inet keystore
+# 8.1: wpa_supplicant is a HIDL service (android.hardware.wifi.supplicant@1.0).
+# The 'interface' line lets hwservicemanager start it on demand from framework.
+# v46: -i wlan0 makes the daemon add a client iface at startup; without it
+# ISupplicant::listInterfaces() is always empty and the 8.0-generation
+# SupplicantStaIfaceHal (no addInterface path) never registers an iface.
+# -C gives an iface-level ctrl_interface: main.c only skips add_iface when
+# confname==NULL *and* iface->ctrl_interface==NULL, so -g alone is not enough.
+service wpa_supplicant /vendor/bin/hw/wpa_supplicant -i wlan0 -C/data/vendor/wifi -g/data/vendor/wifi/wpa_supplicant
+    interface android.hardware.wifi.supplicant@1.0::ISupplicant default
     class main
-    socket wpa_wlan0 dgram 660 wifi wifi
+    user wifi
+    group wifi net_raw net_admin
     disabled
     oneshot
 
@@ -1290,3 +1279,15 @@ on post-fs-data
     write /sys/class/leds/green/brightness 255
     write /sys/class/leds/blue/brightness 255
     write /sys/class/leds/green/blink 1
+
+# ---- g0335d wifi bring-up (8.1) -------------------------------------------
+# wlan.ko is a loadable module and the wifi HAL runs as user wifi with no
+# CAP_SYS_MODULE, so init (uid 0) must load it before class hal starts.
+on post-fs-data
+    insmod /vendor/lib/modules/wlan.ko
+    chown wifi root /sys/module/wlan/parameters/fwpath
+    chmod 0664 /sys/module/wlan/parameters/fwpath
+    # wifi_load_driver() reports "not loaded" unless this property is "ok"
+    # before it ever looks at /proc/modules -> chicken and egg without this.
+    setprop wlan.driver.status ok
+    mkdir /data/vendor/wifi 0770 wifi wifi

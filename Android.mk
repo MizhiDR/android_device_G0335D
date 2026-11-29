@@ -65,10 +65,9 @@ $(shell mkdir -p $(TARGET_OUT)/etc/firmware/wlan/qca_cld; \
     ln -sf /persist/wlan_mac.bin \
 	    $(TARGET_OUT_ETC)/firmware/wlan/qca_cld/wlan_mac.bin)
 
-# wlan modules symlink
-$(shell mkdir -p $(TARGET_OUT)/lib/modules; \
-    ln -sf /system/lib/modules/qca_cld/qca_cld_wlan.ko \
-        $(TARGET_OUT)/lib/modules/wlan.ko)
+# wlan.ko is now taken straight from /vendor/lib/modules (see BoardConfig
+# WIFI_DRIVER_MODULE_PATH): the qca_cld_wlan.ko prebuilt is a 3.18.31
+# module and cannot load on the 3.18.71 kernel.
 
 include device/gree/g0335d/tftp.mk
 
