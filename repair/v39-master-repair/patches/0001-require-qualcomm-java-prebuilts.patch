@@ -1,0 +1,30 @@
+diff --git a/proprietary-files-qc.txt b/proprietary-files-qc.txt
+--- a/proprietary-files-qc.txt
++++ b/proprietary-files-qc.txt
+@@
+--priv-app/dpmserviceapp/dpmserviceapp.apk
++priv-app/dpmserviceapp/dpmserviceapp.apk
+@@
+--priv-app/QtiTetherService/QtiTetherService.apk
++priv-app/QtiTetherService/QtiTetherService.apk
+@@
+--app/datastatusnotification/datastatusnotification.apk
++app/datastatusnotification/datastatusnotification.apk
+@@
+--app/embms/embms.apk
++app/embms/embms.apk
+@@
+--app/fastdormancy/fastdormancy.apk
++app/fastdormancy/fastdormancy.apk
+@@
+--priv-app/qcrilmsgtunnel/qcrilmsgtunnel.apk
++priv-app/qcrilmsgtunnel/qcrilmsgtunnel.apk
+@@
+--vendor/app/ims/ims.apk
++vendor/app/ims/ims.apk
+@@
+--framework/qcrilhook.jar
++framework/qcrilhook.jar
+@@
+--priv-app/com.qualcomm.location/com.qualcomm.location.apk
++priv-app/com.qualcomm.location/com.qualcomm.location.apk
