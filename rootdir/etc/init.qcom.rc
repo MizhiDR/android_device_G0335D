@@ -277,6 +277,12 @@ on post-fs-data
     mkdir /data/misc/stargate/calib_test 0770 system system
     mkdir /data/misc/stargate/database 0770 system system
 
+    # Create the Goodix gx_fpd working directory (templates, FAR/FRR data).
+    # init does not apply file_contexts on mkdir, so restorecon it here,
+    # otherwise it stays system_data_file and the gx_fpd_data_file allows miss.
+    mkdir /data/gf_data 0770 system system
+    restorecon_recursive /data/gf_data
+
     # Create directory for TZ Apps
     mkdir /data/misc/qsee 0770 system system
 
