@@ -1,8 +1,8 @@
 This is patch directory
 
 cd WORKING_DIR
-sh device/gree/g0335d/patches/install.sh
-sh device/gree/g0335d/patches/uninstall.sh
+sh patches/install.sh
+sh patches/uninstall.sh
 
 Patches by target tree
 -----------------------
@@ -21,3 +21,11 @@ hardware/interfaces
     transactions queue up in the kernel and the framework never sees a
     single callback (enroll stalls at the "touch the sensor" screen).
     Required for any build that keeps the prebuilt Goodix HAL.
+
+frameworks/av
+    media/libmedia: drop the build dependency on libmediadrm.  libmedia
+    references none of its symbols, yet the DT_NEEDED entry pulled
+    libmediadrm into rild, where the 2.6.1 libprotobuf-cpp-ful7 blob won
+    the symbol lookup for VerifyVersion(3,0,0) and rild aborted at
+    startup.  Required for any build that keeps the Qualcomm ril blobs.
+
