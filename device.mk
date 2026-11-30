@@ -121,6 +121,16 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     Snap
 
+# Camera OIS firmware for the BU63165 actuator on the IMX362 module.
+# The stock system image does not ship these, so without them
+# module_sensor_actuator_init_calibrate fails with ois_init rc -1 and the
+# sensor init_config event never completes.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/camera/ois/bu63165.prog:system/etc/firmware/bu63165.prog \
+    $(LOCAL_PATH)/camera/ois/bu63165.coeff:system/etc/firmware/bu63165.coeff \
+    $(LOCAL_PATH)/camera/ois/bu63165.prog:system/vendor/firmware/bu63165.prog \
+    $(LOCAL_PATH)/camera/ois/bu63165.coeff:system/vendor/firmware/bu63165.coeff
+
 # Display
 PRODUCT_PACKAGES += \
     copybit.msm8996 \
