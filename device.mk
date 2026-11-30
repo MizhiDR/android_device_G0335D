@@ -435,6 +435,10 @@ PRODUCT_COPY_FILES += \
     frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml
 
 
+# mm-qcamera-daemon is 32-bit and dlopens libOpenCL.so from /vendor/lib.
+PRODUCT_COPY_FILES += \
+    vendor/gree/g0335d/vendor/lib/libOpenCL.so:$(TARGET_COPY_OUT_VENDOR)/lib/libOpenCL.so
+
 # Clean fixes (v47)
 # LatinIME: use AOSP keyboard (no Google lib)
 PRODUCT_PACKAGES += \
