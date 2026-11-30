@@ -393,6 +393,48 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     vendor/gree/g0335d/vendor/lib/libarcsoft_high_dynamic_range.so:system/lib/libarcsoft_high_dynamic_range.so
 
+# ---------------------------------------------------------------------------
+# 8.1 bring-up additions the upstream tree does not provide yet.
+# Everything here is required for the hardware to work on this device; it is
+# not a preference and it does not replace anything upstream already sets.
+# ---------------------------------------------------------------------------
+
+# HIDL service daemons. Upstream lists the -impl libraries only; 8.1 needs one
+# service process per HAL, otherwise servicemanager has no provider to register
+# and the framework logs "VINTF ... not found" before falling back to a stub.
+PRODUCT_PACKAGES += \
+    android.hardware.audio@2.0-service \
+    android.hardware.keymaster@3.0-service \
+    android.hardware.sensors@1.0-service \
+    android.hardware.power@1.0-service \
+    android.hardware.light@2.0-service \
+    android.hardware.vibrator@1.0-service \
+    android.hardware.health@1.0-service
+
+# -impl libraries behind the services above.
+PRODUCT_PACKAGES += \
+    android.hardware.light@2.0-impl \
+    android.hardware.power@1.0-impl \
+    android.hardware.sensors@1.0-impl \
+    android.hardware.vibrator@1.0-impl
+
+# sensors@1.0-impl (multihal) reads /vendor/etc/sensors/hals.conf; the 7.1 blob
+# only carries the relative name "sensors.ssc.so" and multihal needs an
+# absolute path, so the config has to be provided here.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/sensors_hals.conf:$(TARGET_COPY_OUT_VENDOR)/etc/sensors/hals.conf
+
+# 8.1 audio policy: audio_policy.conf is the 7.1 format and is ignored by the
+# 8.1 audioserver, which only reads audio_policy_configuration.xml.
+PRODUCT_COPY_FILES += \
+    hardware/qcom/audio-caf/msm8996/configs/msm8996/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/a2dp_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/a2dp_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
+    frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml
+
+
 # Clean fixes (v47)
 # LatinIME: use AOSP keyboard (no Google lib)
 PRODUCT_PACKAGES += \
