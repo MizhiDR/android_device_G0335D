@@ -1,0 +1,54 @@
+From ce49da6f16a2f6f861f1bc8ee3b073770b6dce64 Mon Sep 17 00:00:00 2001
+From: MizhiDR <28851784+MizhiDR@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 15:53:38 +0800
+Subject: [PATCH] libmedia: do not link against libmediadrm
+
+libmedia has no undefined references into libmediadrm: none of the 417
+symbols libmediadrm exports is used by libmedia, yet listing it in
+shared_libs still makes the linker record a DT_NEEDED entry.  On this
+device that entry drags libmediadrm into every process that loads
+libmedia, rild included.  libril-qc-qmi-1 also loads libprotobuf-cpp-ful7
+(Qualcomm's 2.6.1, renamed but with the symbols unchanged), and with the
+pre-O flat linker namespaces used by this ROM the 2.6.1 implementation
+wins the symbol lookup for libmediadrm's VerifyVersion(3,0,0) call, so
+rild aborts during startup:
+
+  libc abort <- libprotobuf-cpp-ful7 VerifyVersion
+             <- libmediadrm drm_metrics::protobuf_AddDesc_*
+             <- linker64 call_array
+
+libmedia only used libmediadrm for header definitions, so drop the
+dependency and its export_shared_lib_headers entry.
+
+Verified on G0335D: libmedia.so keeps 32 DT_NEEDED entries and no longer
+lists libmediadrm.so; ril-daemon starts and registers IRadio 1.0/1.1,
+ISap and IOemHook for both slots.
+
+Change-Id: Ia5b6364f4fd6171cae35c3cba7189f2d3d82cd0c
+---
+ media/libmedia/Android.bp | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/media/libmedia/Android.bp b/media/libmedia/Android.bp
+index a462f3a..102f981 100644
+--- a/media/libmedia/Android.bp
++++ b/media/libmedia/Android.bp
+@@ -191,7 +191,6 @@ cc_library_shared {
+         "libaudioutils",
+         "libaudioclient",
+         "libmedia_helper",
+-        "libmediadrm",
+         "libmediametrics",
+         "libbase",
+         "libhidlbase",
+@@ -208,7 +207,6 @@ cc_library_shared {
+         "libicuuc",
+         "libicui18n",
+         "libsonivox",
+-        "libmediadrm",
+         "libmedia_helper",
+         "android.hidl.memory@1.0",
+     ],
+-- 
+2.25.1
+
