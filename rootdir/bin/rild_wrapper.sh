@@ -1,2 +1,2 @@
 #!/system/bin/sh
-exec /system/bin/rild "$@"
+exec /vendor/bin/hw/rild "$@"
