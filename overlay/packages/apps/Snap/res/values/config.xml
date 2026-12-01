@@ -15,6 +15,11 @@
 <!-- Camera app resources that may need to be customized
      for different hardware or product builds. -->
 <resources>
+    <!-- Enable Snap's Camera2 (CaptureModule) path. The device HAL reports
+         INFO_SUPPORTED_HARDWARE_LEVEL_FULL, so the Camera2 module can be used;
+         the API1 path is legacy HAL1 only. -->
+    <bool name="support_camera_api_v2">true</bool>
+
     <!-- This value may be tweaked to save memory on low RAM devices. The value
          is the percentage of camera preview height/width to scale to. -->
     <integer name="panorama_frame_size_reduction">100</integer>
