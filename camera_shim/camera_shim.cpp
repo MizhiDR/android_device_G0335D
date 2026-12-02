@@ -32,6 +32,9 @@
  *   callbacks behave as they did on 7.1.
  */
 #include <dlfcn.h>
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <binder/IServiceManager.h>
 #include <utils/String16.h>
 
@@ -49,7 +52,25 @@ void zero_display_event_receiver(void *self) {
     }
 }
 
+// The provider runs in the hal_camera_default domain, which is only granted
+// hwbinder_use - no /dev/binder and no /dev/vndbinder. Calling
+// defaultServiceManager() there would make ProcessState try to open
+// /dev/binder, fail, and leave a permanently broken instance behind, so probe
+// the device node first and stay away entirely when it is not reachable.
+bool framework_binder_reachable() {
+    int fd = open("/dev/binder", O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        return false;
+    }
+    close(fd);
+    return true;
+}
+
 void register_qservice() {
+    if (!framework_binder_reachable()) {
+        return;  // SELinux does not let this domain talk to the framework binder
+    }
+
     android::sp<android::IServiceManager> sm = android::defaultServiceManager();
     if (sm == NULL) {
         return;
