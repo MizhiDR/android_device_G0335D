@@ -385,6 +385,7 @@ PRODUCT_PACKAGES += \
     android.hardware.camera.provider@2.4-impl \
     android.hardware.camera.provider@2.4-external-service \
     libshim_camera \
+    libshim_g0335d_camera \
     android.hardware.bluetooth@1.0 \
     android.hidl.base@1.0 \
     android.hidl.manager@1.0
