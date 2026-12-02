@@ -345,6 +345,12 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/bin/rild_wrapper.sh:$(TARGET_OUT)/bin/rild_wrapper.sh
 
 
+# Default launcher: Trebuchet.
+# Trebuchet 的 Android.mk 里有 LOCAL_OVERRIDES_PACKAGES := Home Launcher2 Launcher3，
+# 系统内只留一个 HOME 候选，PackageManagerService.getDefaultHomeActivity() 会直接选它。
+PRODUCT_PACKAGES += \
+    Trebuchet
+
 # WebView
 PRODUCT_PACKAGES += \
     webview
