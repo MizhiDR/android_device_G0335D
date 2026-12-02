@@ -340,9 +340,9 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/surfaceflinger_config.xml:$(TARGET_COPY_OUT_VENDOR)/etc/surfaceflinger_config.xml
 
 PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/rootdir/bin/cnd_wrapper.sh:$(TARGET_OUT)/bin/cnd_wrapper.sh \
-    $(LOCAL_PATH)/rootdir/bin/netmgrd_wrapper.sh:$(TARGET_OUT)/bin/netmgrd_wrapper.sh \
-    $(LOCAL_PATH)/rootdir/bin/rild_wrapper.sh:$(TARGET_OUT)/bin/rild_wrapper.sh
+    $(LOCAL_PATH)/rootdir/bin/cnd_wrapper.sh:system/bin/cnd_wrapper.sh \
+    $(LOCAL_PATH)/rootdir/bin/netmgrd_wrapper.sh:system/bin/netmgrd_wrapper.sh \
+    $(LOCAL_PATH)/rootdir/bin/rild_wrapper.sh:system/bin/rild_wrapper.sh
 
 
 # Default launcher: Trebuchet.
