@@ -430,6 +430,15 @@ service qcamerasvr /system/bin/mm-qcamera-daemon
     group camera system inet input graphics
     writepid /dev/cpuset/system-background/tasks
 
+# camera-provider-2-4 is in class hal and starts about 0.5s before qcamerasvr
+# (class late_start). Its first HAL static-metadata enumeration therefore runs
+# while the daemon is not yet up, leaving empty SCALER_STREAM_CONFIGURATION_MAP
+# for the front (imx268) and secondary (s5k4e8) sensors; opening either of them
+# later aborts with "width must be positive" in StreamConfiguration.
+# Re-enumerate once boot has settled.
+on property:sys.boot_completed=1
+    restart camera-provider-2-4
+
 #fingerprint service
 service fingerprintd /system/bin/fingerprintd
     class late_start
@@ -880,6 +889,10 @@ service ipacm /system/bin/ipacm
 
 service qti /system/vendor/bin/qti
     class main
+    # This daemon exits on its own about every 10s (rmnet sleep-state socket
+    # setup fails) and init restarts it forever, which accounts for over half of
+    # the steady-state kernel log and constant fork/exec. Disable it permanently.
+    disabled
     user radio
     group radio net_raw qcom_diag usb net_admin
     writepid /dev/cpuset/system-background/tasks
