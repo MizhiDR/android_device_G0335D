@@ -29,3 +29,53 @@ frameworks/av
     the symbol lookup for VerifyVersion(3,0,0) and rild aborted at
     startup.  Required for any build that keeps the Qualcomm ril blobs.
 
+
+Local AOSP-side patches (local/ subdir)
+---------------------------------------
+
+These four cannot live in this device tree, they touch AOSP repos, so they are
+kept here and applied with:
+
+    sh device/gree/g0335d/patches/apply_local_patches.sh
+
+They are applied with "git apply" (they carry no commit message), so
+install.sh above does not cover them.
+
+build/make
+    0001-build-apk-ship-java-resources.patch
+    package_internal.mk: after the dex step, also merge the java resources that
+    were packed into classes.jar.  With JSACK disabled the apk path used to
+    carry only classes.dex (the Jack path had add-carried-jack-resources), so
+    every non-Android resource file in a module's classes.jar was silently
+    dropped.  Needed by Dialer below.
+
+packages/apps/Dialer
+    0002-dialer-ship-libphonenumber-geodata.patch
+    Declare external/libphonenumber/geocoder/src as java resources so the 559
+    geocoding data files end up in Dialer.apk.  Without them PrefixFileReader
+    gets a null InputStream and PhoneNumberOfflineGeocoder throws NPE inside
+    CallerInfo.updateGeoDescription(), killing the whole Dialer process on
+    every call (the call itself is fine, RIL is fine).
+
+frameworks/opt/telephony
+    0003-telephony-default-data-subscription.patch
+    SubscriptionInfoUpdater: when MULTI_SIM_DATA_CALL_SUBSCRIPTION is still -1
+    (settings reset) and exactly one subscription is active, set it as the
+    default data subscription.  Otherwise PhoneSwitcher never marks a phone
+    active and TelephonyNetworkFactory keeps mIsActive=false/mIsDefault=false,
+    so DcTracker.requestNetwork() is never called, every ApnContext stays
+    disabled and not a single SETUP_DATA_CALL is sent - mobile data looks dead
+    although the modem registered data service and the APN list is fine.
+
+frameworks/base
+    0004-services-domestic-captive-portal.patch
+    services/.../connectivity/NetworkMonitor: point the connectivity probe at
+    domestic endpoints (connect.rom.miui.com for both HTTP and HTTPS,
+    hicloud / vivo as fallbacks) and default to plain HTTP.  The stock
+    values are Google endpoints, which are unreachable from mainland China:
+    the probe times out, the network keeps everValidated=false and every
+    app that consults ConnectivityManager concludes there is no internet -
+    the browser shows a blank page and store downloads never start, even
+    though the link itself moves 30 Mbps.  With CAPTIVE_PORTAL_MODE=0 the
+    probe is skipped entirely, which also disables the WiFi captive portal
+    prompt, so fixing the endpoints is the correct fix.

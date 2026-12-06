@@ -1,0 +1,15 @@
+diff --git a/Android.mk b/Android.mk
+index 0b09b4d..1f4ec1e 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -372,6 +372,10 @@ LOCAL_USE_AAPT2 := true
+ # b/37483961 - Jack Not Compiling Dagger Class Properly
+ LOCAL_JACK_ENABLED := javac_frontend
+ 
++# libphonenumber geocoding data: PrefixFileReader loads it through
++# getResourceAsStream() from the apk root, and it is missing in a javac/d8 build.
++LOCAL_JAVA_RESOURCE_DIRS := ../../../external/libphonenumber/geocoder/src
++
+ include $(BUILD_PACKAGE)
+ 
+ # Cleanup local state

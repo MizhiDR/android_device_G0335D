@@ -1,0 +1,43 @@
+diff --git a/src/java/com/android/internal/telephony/SubscriptionInfoUpdater.java b/src/java/com/android/internal/telephony/SubscriptionInfoUpdater.java
+index 6fe157d..84d93a5 100644
+--- a/src/java/com/android/internal/telephony/SubscriptionInfoUpdater.java
++++ b/src/java/com/android/internal/telephony/SubscriptionInfoUpdater.java
+@@ -412,6 +412,8 @@ public class SubscriptionInfoUpdater extends Handler {
+ 
+         if (isAllIccIdQueryDone()) {
+             updateSubscriptionInfoByIccId();
++            ensureDefaultDataSubscription(
++                    mSubscriptionManager.getActiveSubscriptionIdList());
+             int[] subIds = mSubscriptionManager.getActiveSubscriptionIdList();
+             for (int subId : subIds) {
+                 slotId = SubscriptionController.getInstance().getPhoneId(subId);
+@@ -521,6 +523,29 @@ public class SubscriptionInfoUpdater extends Handler {
+         }
+     }
+ 
++    /**
++     * Make the only active subscription the default data subscription when none is set.
++     *
++     * After a settings reset MULTI_SIM_DATA_CALL_SUBSCRIPTION stays at -1.  PhoneSwitcher
++     * then never marks any phone active and TelephonyNetworkFactory reports
++     * mIsActive=false / mIsDefault=false, so it never calls DcTracker.requestNetwork().
++     * Every ApnContext stays disabled and no SETUP_DATA_CALL is ever sent, which looks
++     * exactly like a broken modem: data registered, mobile data enabled, APNs present,
++     * but no data connection and no default network.
++     */
++    private void ensureDefaultDataSubscription(int[] subIds) {
++        if (subIds == null || subIds.length != 1) {
++            return;
++        }
++        int current = SubscriptionController.getInstance().getDefaultDataSubId();
++        if (SubscriptionManager.isValidSubscriptionId(current)) {
++            return;
++        }
++        logd("ensureDefaultDataSubscription: default data subId " + current
++                + " -> " + subIds[0]);
++        SubscriptionController.getInstance().setDefaultDataSubId(subIds[0]);
++    }
++
+     private void updateCarrierServices(int slotId, String simState) {
+         CarrierConfigManager configManager = (CarrierConfigManager)
+                 mContext.getSystemService(Context.CARRIER_CONFIG_SERVICE);
