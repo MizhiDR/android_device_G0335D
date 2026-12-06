@@ -430,14 +430,17 @@ service qcamerasvr /system/bin/mm-qcamera-daemon
     group camera system inet input graphics
     writepid /dev/cpuset/system-background/tasks
 
-# camera-provider-2-4 is in class hal and starts about 0.5s before qcamerasvr
-# (class late_start). Its first HAL static-metadata enumeration therefore runs
-# while the daemon is not yet up, leaving empty SCALER_STREAM_CONFIGURATION_MAP
-# for the front (imx268) and secondary (s5k4e8) sensors; opening either of them
-# later aborts with "width must be positive" in StreamConfiguration.
-# Re-enumerate once boot has settled.
-on property:sys.boot_completed=1
-    restart camera-provider-2-4
+# Do not re-enumerate camera-provider-2-4 from sys.boot_completed.
+# The service is in class hal while qcamerasvr is late_start, so by the time
+# boot_completed fires the provider may already hold a live mm-camera socket.
+# Killing it there leaves the daemon with a stale client fd inside its select()
+# set: every select() then returns EBADF, mm-qcamera-daemon spins at 100% CPU
+# and never calls accept() again, camera-provider-2-4 dies in a
+# "Camera info query failed" restart loop, CameraService reports zero devices
+# and Snap aborts with "width must be positive" on the empty
+# SCALER_STREAM_CONFIGURATION_MAP.  Cold boots enumerate the front (imx268)
+# and secondary (s5k4e8) metadata correctly without any of this, so the
+# restart buys nothing and costs the whole camera on a warm reboot.
 
 #fingerprint service
 service fingerprintd /system/bin/fingerprintd
