@@ -44,3 +44,12 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
 # No stock 7.1.2 fingerprint override: Android 8.1 compares
 # ro.build.fingerprint with ro.vendor.build.fingerprint at boot and shows
 # "vendor image mismatch" when they differ.
+
+# --- Desktop: keep exactly one HOME candidate -------------------------------
+# packages/apps/Trebuchet sets LOCAL_OVERRIDES_PACKAGES := Home, but that list
+# is only honoured on the jack build path. This device builds with
+# ANDROID_COMPILE_WITH_JACK := false, so the AOSP sample launcher
+# (development/samples/Home, label "Home Sample") still gets installed next to
+# Trebuchet and the resolver pops up the "choose a home app" dialog on Home.
+# Drop it from the product so only Trebuchet can ever answer HOME.
+PRODUCT_PACKAGES := $(filter-out Home,$(PRODUCT_PACKAGES))
