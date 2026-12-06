@@ -30,5 +30,6 @@ apply build/make                0001-build-apk-ship-java-resources.patch
 apply packages/apps/Dialer      0002-dialer-ship-libphonenumber-geodata.patch
 apply frameworks/opt/telephony  0003-telephony-default-data-subscription.patch
 apply frameworks/base           0004-services-domestic-captive-portal.patch
+apply packages/apps/SetupWizard 0005-setupwizard-receiver-guard.patch
 
 echo "all local patches in place"

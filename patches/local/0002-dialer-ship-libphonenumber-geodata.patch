@@ -17,3 +17,29 @@ index 0b09b4d..0006116 100644
  include $(BUILD_PACKAGE)
  
  # Cleanup local state
+diff --git a/java/com/android/dialer/phonenumberutil/PhoneNumberHelper.java b/java/com/android/dialer/phonenumberutil/PhoneNumberHelper.java
+index ea4396f..393ac6b 100644
+--- a/java/com/android/dialer/phonenumberutil/PhoneNumberHelper.java
++++ b/java/com/android/dialer/phonenumberutil/PhoneNumberHelper.java
+@@ -106,7 +106,20 @@ public class PhoneNumberHelper {
+     }
+ 
+     PhoneNumberUtil util = PhoneNumberUtil.getInstance();
+-    PhoneNumberOfflineGeocoder geocoder = PhoneNumberOfflineGeocoder.getInstance();
++    PhoneNumberOfflineGeocoder geocoder;
++    try {
++      geocoder = PhoneNumberOfflineGeocoder.getInstance();
++    } catch (RuntimeException e) {
++      // libphonenumber's geocoding tables cannot be packaged into this apk
++      // because the device builds without jack (BoardConfig:
++      // ANDROID_COMPILE_WITH_JACK := false) and the javac/d8 packaging step
++      // does not carry java resources out of classes.jar. PrefixFileReader
++      // then NPEs on the missing resource, which used to kill the whole
++      // dialer process in the middle of a call. Drop the caller location
++      // string instead of the call.
++      LogUtil.e("PhoneNumberHelper.getGeoDescription", "geocoder unavailable: " + e);
++      return null;
++    }
+ 
+     Locale locale = context.getResources().getConfiguration().locale;
+     String countryIso = getCurrentCountryIso(context, locale);

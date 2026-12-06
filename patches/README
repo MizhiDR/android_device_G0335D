@@ -33,7 +33,7 @@ frameworks/av
 Local AOSP-side patches (local/ subdir)
 ---------------------------------------
 
-These four cannot live in this device tree, they touch AOSP repos, so they are
+These five cannot live in this device tree, they touch AOSP repos, so they are
 kept here and applied with:
 
     sh device/gree/g0335d/patches/apply_local_patches.sh
@@ -65,6 +65,11 @@ packages/apps/Dialer
     .../PhoneNumberMetadataProto_CN") from the same call path.  In both cases
     the RIL side is fine - only the Dialer process dies.
 
+    The same patch also wraps PhoneNumberOfflineGeocoder.getInstance() in
+    PhoneNumberHelper in a try/catch, so that a future packaging regression
+    drops the caller-location string instead of taking the whole Dialer
+    process down in the middle of a call.
+
 frameworks/opt/telephony
     0003-telephony-default-data-subscription.patch
     SubscriptionInfoUpdater: when MULTI_SIM_DATA_CALL_SUBSCRIPTION is still -1
@@ -87,3 +92,15 @@ frameworks/base
     though the link itself moves 30 Mbps.  With CAPTIVE_PORTAL_MODE=0 the
     probe is skipped entirely, which also disables the WiFi captive portal
     prompt, so fixing the endpoints is the correct fix.
+
+packages/apps/SetupWizard
+    0005-setupwizard-receiver-guard.patch
+    PhoneMonitor.onSetupFinished(): clear sInstance and tolerate an already
+    unregistered broadcast receiver.  SetupWizardExitActivity.onCreate() calls
+    it immediately before launchHome() + finish(), so the activity can be
+    created twice; the second pass threw
+    "IllegalArgumentException: Receiver not registered" from
+    unregisterReceiver() and killed org.lineageos.setupwizard with
+    "Unfortunately, Setup Wizard has stopped" right after the wizard ended.
+    Cosmetic on an already provisioned device (user_setup_complete=1), but it
+    shows up in the crash buffer on every re-run of the exit activity.
