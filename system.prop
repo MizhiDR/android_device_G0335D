@@ -34,7 +34,15 @@ ro.bluetooth.emb_wp_mode=true
 
 # Camera
 camera.disable_zsl_mode=1
-persist.camera.HAL3.enabled=0
+# The QCamera HAL exposes a camera3 device here, but its legacy adapter only
+# produces usable metadata once CameraService runs in its own process, which
+# requires this to be 1.
+persist.camera.HAL3.enabled=1
+# The 8.1 graphics stack hands buffers to the HAL without UBWC metadata; asking
+# the HAL for UBWC preview/video streams makes it hand back gralloc handles the
+# camera_memory_t wrapper cannot describe (handle == NULL).
+persist.camera.preview.ubwc=0
+persist.camera.video.ubwc=0
 
 # HAX - remove ASAP
 media.stagefright.legacyencoder=true
