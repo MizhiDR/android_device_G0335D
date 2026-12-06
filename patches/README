@@ -51,11 +51,19 @@ build/make
 
 packages/apps/Dialer
     0002-dialer-ship-libphonenumber-geodata.patch
-    Declare external/libphonenumber/geocoder/src as java resources so the 559
-    geocoding data files end up in Dialer.apk.  Without them PrefixFileReader
-    gets a null InputStream and PhoneNumberOfflineGeocoder throws NPE inside
-    CallerInfo.updateGeoDescription(), killing the whole Dialer process on
-    every call (the call itself is fine, RIL is fine).
+    Declare both libphonenumber resource roots as java resources:
+    external/libphonenumber/geocoder/src (558 geocoding data files) and
+    external/libphonenumber/libphonenumber/src (253 PhoneNumberMetadataProto_*
+    plus 238 ShortNumberMetadataProto_*).  Both are read with
+    getResourceAsStream() straight from the apk root, and there are two
+    separate failures if either set is missing: without the geocoding data
+    PrefixFileReader gets a null InputStream and
+    PhoneNumberOfflineGeocoder throws NPE inside
+    CallerInfo.updateGeoDescription(), which kills the whole Dialer process
+    on every call; without the number-plan metadata PhoneNumberUtil.parse()
+    throws IllegalStateException("missing metadata:
+    .../PhoneNumberMetadataProto_CN") from the same call path.  In both cases
+    the RIL side is fine - only the Dialer process dies.
 
 frameworks/opt/telephony
     0003-telephony-default-data-subscription.patch
