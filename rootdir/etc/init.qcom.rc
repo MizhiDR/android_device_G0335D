@@ -288,6 +288,21 @@ on post-fs-data
 
     #Create folder for mm-qcamera-daemon
     mkdir /data/misc/camera 0770 camera camera
+    # Drop cam_socket* left behind by a previous boot.  mm-qcamera-daemon
+    # binds /data/misc/camera/cam_socketN and listens there.  If a stale
+    # socket file from an earlier run survives, the bind fails, the fd gets
+    # closed without being removed from the pselect6() set, and every
+    # select() then returns EBADF: the daemon spins at 100% CPU, never calls
+    # accept() again, camera-provider-2-4 dies in a "Camera info query
+    # failed" loop, CameraService reports zero devices and the camera app
+    # aborts with "width must be positive" on an empty stream config map.
+    # init's rm takes exactly one path (no -f, no glob) and logs an error
+    # for a missing file, which is harmless.
+    rm /data/misc/camera/cam_socket0
+    rm /data/misc/camera/cam_socket1
+    rm /data/misc/camera/cam_socket2
+    rm /data/misc/camera/cam_socket3
+    rm /data/misc/camera/cam_socket4
 
     mkdir /data/media 0770 media_rw media_rw
     chown media_rw media_rw /data/media
