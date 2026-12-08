@@ -124,6 +124,15 @@ persist.data.df.mux_count=8
 persist.data.df.iwlan_mux=9
 persist.data.df.dev_name=rmnet_usb0
 
+# Sensors
+# G0335D: stock 7.1 build.prop carries these four; the 8.1 port had none of
+# them, so the QC sensors HAL silently used its own defaults. Keep them to
+# match the original ROM.
+ro.qti.sensors.dev_ori=false
+ro.qti.sensors.pmd=false
+ro.qti.sensors.sta_detect=false
+ro.qti.sensors.mot_detect=false
+
 # Timeservice
 persist.timed.enable=true
 
