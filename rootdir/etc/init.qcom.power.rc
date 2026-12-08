@@ -7,7 +7,7 @@ on boot
     write /dev/cpuset/top-app/cpus 0-3
 
     # Enable sched boost
-    write /proc/sys/kernel/sched_boost 1
+    write /proc/sys/kernel/sched_boost 0
 
 on charger
     wait /dev/block/bootdevice/by-name/system

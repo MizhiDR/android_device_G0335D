@@ -72,7 +72,7 @@ on boot
     chmod 0440 /sys/devices/soc/75ba000.i2c/i2c-12/12-004a/secure_touch
     chown system drmrpc /sys/devices/soc/75ba000.i2c/i2c-12/12-004a/secure_touch_enable
     chown system drmrpc /sys/devices/soc/75ba000.i2c/i2c-12/12-004a/secure_touch
-    write /proc/sys/kernel/sched_boost 1
+    write /proc/sys/kernel/sched_boost 0
     write /sys/devices/soc/75ba000.i2c/i2c-12/12-0020/input/input0/update_fw 1
 
     # Torch
@@ -441,9 +441,64 @@ on post-fs-data
 #start camera server as daemon
 service qcamerasvr /system/bin/mm-qcamera-daemon
     class late_start
+    disabled
     user camera
     group camera system inet input graphics
     writepid /dev/cpuset/system-background/tasks
+
+# Camera socket cleanup must happen strictly before mm-qcamera-daemon binds
+# /data/misc/camera/cam_socketN.  Doing it from "on post-fs-data" left a race
+# window that could not be closed: the daemon then bound a stale socket file,
+# its fd got closed without leaving the pselect6() set, every select() returned
+# EBADF, the daemon spun at 100% CPU and never called accept() again, and
+# camera-provider-2-4 died in a 19 s "Camera info query failed" loop.
+#
+# So the daemon is marked "disabled" (it no longer starts with class
+# late_start) and is started from here instead.  "exec" is synchronous: init
+# blocks until the child exits, which proves the rm has finished before the
+# "start qcamerasvr" line runs.  "on boot" fires before any class late_start
+# service, so this is always ahead of the daemon.
+#
+# The two ls dumps go to /data/local/tmp/cam_boot.log: one before the rm, one
+# after it, plus the SELinux domain of the rm child.  A single reboot then
+# proves whether the sockets were really unlinked (and, if not, whether
+# SELinux refused it) instead of guessing again.
+on boot
+    exec - root root -- /system/bin/sh -c "ls -laZ /data/misc/camera > /data/local/tmp/cam_boot.log 2>&1"
+    exec - root root -- /system/bin/rm -f /data/misc/camera/cam_socket0 /data/misc/camera/cam_socket1 /data/misc/camera/cam_socket2 /data/misc/camera/cam_socket3 /data/misc/camera/cam_socket4
+    exec - root root -- /system/bin/sh -c "ls -laZ /data/misc/camera >> /data/local/tmp/cam_boot.log 2>&1; cat /proc/self/attr/current >> /data/local/tmp/cam_boot.log"
+    start qcamerasvr
+
+# Camera stack self-heal: the full explanation lives in /camselfheal.sh inside
+# the ramdisk.  Short version: a warm reboot leaves the camera rails powered, so
+# one of the three sensors comes up un-reset and enumeration fails.  That shows
+# up either as mm-qcamera-daemon spinning on pselect6() = -1 EBADF (0 devices,
+# cpu 100%), or as a stack that looks healthy -- 3 devices, cam_socket2/3/4 all
+# present -- while that sensor's pixelArraySize is [0 0], which kills Snap with
+# "width must be positive".  The script therefore probes the metadata, not the
+# socket: cam_socket4 exists even when the camera behind it is broken, so the
+# old socket probe silently passed the second case.  It restarts the stack and
+# retries up to 3 times, because the failing sensor moves between restarts.
+service camselfheal /system/bin/sh /camselfheal.sh
+    class late_start
+    user root
+    group root system
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1
+    start camselfheal
+
+# CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE=y in g0335d_defconfig pins all four
+# cores at their maximum frequency (1132800 / 2342400) even while the phone is
+# idle, which made it run warm and drain battery for nothing.  This ROM ships no
+# init.qcom.post_boot.sh, so nothing ever switched the governor back to
+# interactive.  One write per core.
+on boot
+    write /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor interactive
+    write /sys/devices/system/cpu/cpu1/cpufreq/scaling_governor interactive
+    write /sys/devices/system/cpu/cpu2/cpufreq/scaling_governor interactive
+    write /sys/devices/system/cpu/cpu3/cpufreq/scaling_governor interactive
 
 # Do not re-enumerate camera-provider-2-4 from sys.boot_completed.
 # The service is in class hal while qcamerasvr is late_start, so by the time
@@ -493,6 +548,37 @@ on property:init.svc.per_mgr=running
 
 on property:sys.shutdown.requested=*
     stop per_proxy
+    # Prepare the camera for a warm reboot.
+    # While mm-qcamera-daemon holds a sensor, the kernel keeps cam_vdig and
+    # cam_vio (pm8994_l2 / pm8994_l27) enabled.  A warm reboot does not
+    # reset the PMIC, so the rear imx362 keeps its power through the reset
+    # and never gets a clean power-on reset.  The next boot then fails to
+    # enumerate it: camera 0 reports empty static metadata
+    # (pixelArraySize [0 0]) and Snap aborts with "width must be positive".
+    # manifest.xml declares android.hardware.camera.provider with
+    # <transport>passthrough</transport>, so the legacy camera HAL
+    # (camera.msm8996.so via libshim_g0335d_camera.so) is dlopen'ed inside
+    # *cameraserver*, not inside the provider process.  cameraserver is thus
+    # the process that really holds the sensor: it owns /dev/video2
+    # (msm-sensor) and the connection to the daemon.  The standalone
+    # camera-provider-2-4 process loads no camera HAL at all.
+    # If cameraserver is not stopped, the HAL never tears the sensor down,
+    # the regulators stay powered across the reboot, and the next boot can
+    # hang inside cameraserver so that media.camera is never published and
+    # the camera app waits forever on "CameraService not published".
+    # Order matters: cameraserver (legacy HAL) -> provider (HIDL) -> daemon.
+    stop cameraserver
+    stop camera-provider-2-4
+    stop qcamerasvr
+    # init's "stop" only signals, it does not wait.  Give the daemon a moment
+    # to tear the sensor down before the reboot proceeds.
+    exec - root root -- /system/bin/sleep 1
+
+on property:sys.powerctl=*
+    stop cameraserver
+    stop camera-provider-2-4
+    stop qcamerasvr
+    exec - root root -- /system/bin/sleep 1
 
 service qseecomd /system/bin/qseecomd
    class core
