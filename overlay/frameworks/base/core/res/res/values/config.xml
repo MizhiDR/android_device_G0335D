@@ -426,4 +426,8 @@
          不加这一项 SystemUI 不会加载 NavigationBarView。
          注意：qemu.hw.mainkeys 若被设成 1 会覆盖本位（本机为空，不影响）。 -->
     <bool name="config_showNavigationBar">true</bool>
+    <!-- G0335D: the stock ROM allows the 180 degree rotation; without
+         this the default mask is (1|2|8) and upside-down portrait is
+         rejected by RotationPolicy. -->
+    <bool name="config_allowAllRotations">true</bool>
 </resources>
