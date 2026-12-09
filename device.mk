@@ -198,8 +198,12 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/keylayout/tiny4412-key.kl:system/usr/keylayout/tiny4412-key.kl
 
 # Lights
-PRODUCT_PACKAGES += \
-    lights.msm8996
+# The in-tree liblight compute backlight with rgb_to_brightness(), the RGB
+# weighting meant for the notification LED, so a level of 20 reaches the panel
+# as 137 and everything above 37 saturates.  Ship the stock 7.1 HAL instead,
+# which writes the level through untouched.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/prebuilt/lights.msm8996.so:system/lib64/hw/lights.msm8996.so
 
 # Media
 PRODUCT_COPY_FILES += \
