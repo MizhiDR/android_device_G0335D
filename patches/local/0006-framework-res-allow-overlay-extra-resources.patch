@@ -1,0 +1,26 @@
+From 77a935db07eb7b4a43f7c6698d20b835fc52419a Mon Sep 17 00:00:00 2001
+From: MizhiDR <28851784+MizhiDR@users.noreply.github.com>
+Date: Wed, 09 Dec 2026 14:14:08 +0800
+Subject: [PATCH] build: let the 7.1 GREE overlay add resources missing from 8.1
+
+framework-res is built with aapt2 in 8.1, and aapt2 rejects any overlay
+resource that has no counterpart in the base package. The GREE 7.1 overlay
+carries a handful of framework resources that plain 8.1 does not declare,
+which made the resource merge fail.
+
+Pass --auto-add-overlay for framework-res so those resources are accepted.
+---
+diff --git a/core/res/Android.mk b/core/res/Android.mk
+index 536e6959..3381bc98 100644
+--- a/core/res/Android.mk
++++ b/core/res/Android.mk
+@@ -31,6 +31,9 @@ LOCAL_AAPT_FLAGS += --private-symbols com.android.internal
+ # Framework doesn't need versioning since it IS the platform.
+ LOCAL_AAPT_FLAGS += --no-auto-version
+ 
++# G0335D 8.1: allow 7.1-era GREE overlay to add resources absent in 8.1 base
++LOCAL_AAPT_FLAGS += --auto-add-overlay
++
+ # Install this alongside the libraries.
+ LOCAL_MODULE_PATH := $(TARGET_OUT_JAVA_LIBRARIES)
+ 

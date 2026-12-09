@@ -1,0 +1,57 @@
+From 5f14a29297db529a6f82527d8444af8ff0f65476 Mon Sep 17 00:00:00 2001
+From: MizhiDR <28851784+MizhiDR@users.noreply.github.com>
+Date: Wed, 09 Dec 2026 14:14:08 +0800
+Subject: [PATCH] ir: match the GREE remoteir module and device ids
+
+The stock GREE consumer IR implementation is a private HAL,
+/system/lib64/hw/remoteir.default.so, and it differs from the generic AOSP
+contract in two ways:
+
+  - its hw_module_t.id is "remoteir", and hw_get_module() rejects the
+    mismatch, so the stock file has to be requested by its own id;
+  - its open() strcmp()s the device id against "remotetransmitter" and
+    returns -EINVAL for CONSUMERIR_TRANSMITTER.
+
+The HAL is binary-only, so match both ids here instead.
+---
+diff --git a/ir/1.0/default/ConsumerIr.cpp b/ir/1.0/default/ConsumerIr.cpp
+index 69a25cf..23ed18e 100644
+--- a/ir/1.0/default/ConsumerIr.cpp
++++ b/ir/1.0/default/ConsumerIr.cpp
+@@ -63,16 +63,33 @@ Return<void> ConsumerIr::getCarrierFreqs(getCarrierFreqs_cb _hidl_cb) {
+ }
+ 
+ 
++/*
++ * GREE G0335D: the stock 7.1 consumer IR implementation is a private HAL,
++ * /system/lib64/hw/remoteir.default.so.  Two things differ from the generic
++ * AOSP contract:
++ *
++ *   - its hw_module_t.id is "remoteir", and hw_get_module() rejects a
++ *     mismatch ("load: id=consumerir != hmi->id=remoteir"), so the stock
++ *     file must be requested by its own id;
++ *   - its open() strcmp()s the device id against "remotetransmitter" and
++ *     returns -EINVAL for anything else, including CONSUMERIR_TRANSMITTER.
++ *
++ * The HAL is binary-only, so the ids are matched here instead.
++ */
++#define G0335D_IR_MODULE_ID  "remoteir"
++#define G0335D_IR_DEVICE_ID  "remotetransmitter"
++
+ IConsumerIr* HIDL_FETCH_IConsumerIr(const char * /*name*/) {
+     consumerir_device_t *dev;
+     const hw_module_t *hw_module = NULL;
+ 
+-    int ret = hw_get_module(CONSUMERIR_HARDWARE_MODULE_ID, &hw_module);
++    int ret = hw_get_module(G0335D_IR_MODULE_ID, &hw_module);
+     if (ret != 0) {
+-        ALOGE("hw_get_module %s failed: %d", CONSUMERIR_HARDWARE_MODULE_ID, ret);
++        ALOGE("hw_get_module %s failed: %d", G0335D_IR_MODULE_ID, ret);
+         return nullptr;
+     }
+-    ret = hw_module->methods->open(hw_module, CONSUMERIR_TRANSMITTER, (hw_device_t **) &dev);
++    ret = hw_module->methods->open(hw_module, G0335D_IR_DEVICE_ID,
++                                   (hw_device_t **) &dev);
+     if (ret < 0) {
+         ALOGE("Can't open consumer IR transmitter, error: %d", ret);
+         return nullptr;

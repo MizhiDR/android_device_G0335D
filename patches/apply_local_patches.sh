@@ -31,5 +31,8 @@ apply packages/apps/Dialer      0002-dialer-ship-libphonenumber-geodata.patch
 apply frameworks/opt/telephony  0003-telephony-default-data-subscription.patch
 apply frameworks/base           0004-services-domestic-captive-portal.patch
 apply packages/apps/SetupWizard 0005-setupwizard-receiver-guard.patch
+apply frameworks/base           0006-framework-res-allow-overlay-extra-resources.patch
+apply vendor/gree/g0335d        0007-vendor-ship-location-dr-blobs.patch
+apply hardware/interfaces       0008-ir-match-gree-remoteir-ids.patch
 
 echo "all local patches in place"
