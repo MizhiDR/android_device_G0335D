@@ -1,0 +1,52 @@
+From d2f5c88b3d73122efba350c66aeb6d46f577d9a8 Mon Sep 17 00:00:00 2001
+From: MizhiDR <28851784+MizhiDR@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 13:11:56 +0800
+Subject: [PATCH] sensors: wait for the SSC daemon before loading the HAL
+
+init starts android.hardware.sensors@1.0-service before sensors.qcom, and
+the daemon itself has to wait for the modem's SSCTL service. On a freshly
+flashed device the first boot is slow enough that sensor1_open() exhausts
+its retries, the HAL publishes an empty sensor list and the framework ends
+up with zero sensors until the device is rebooted.
+
+Sleep 4s before the passthrough module is loaded so the daemon and SSCTL
+have time to come up. The value keeps the service registered well before
+the framework's StartSensorService, which runs about 12s after boot here.
+
+Change-Id: I586e459431bda442310286399941b3a6c30d61fd
+---
+ sensors/1.0/default/service.cpp | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/sensors/1.0/default/service.cpp b/sensors/1.0/default/service.cpp
+index 65f6d81..bad195f 100644
+--- a/sensors/1.0/default/service.cpp
++++ b/sensors/1.0/default/service.cpp
+@@ -19,6 +19,8 @@
+ #include <android/hardware/sensors/1.0/ISensors.h>
+ #include <hidl/LegacySupport.h>
+ 
++#include <unistd.h>
++
+ using android::hardware::sensors::V1_0::ISensors;
+ using android::hardware::defaultPassthroughServiceImplementation;
+ 
+@@ -27,5 +29,15 @@ int main() {
+      * One thread blocks on a "poll"
+      * The second thread is needed for all other HAL methods.
+      */
++
++    /* G0335D: init starts this HAL before sensors.qcom, and the daemon in
++     * turn waits for the modem's SSCTL service. On a freshly flashed device
++     * the first boot is slow enough that sensor1_open() exhausts its retries,
++     * the HAL publishes an empty sensor list and the framework ends up with
++     * zero sensors until the next reboot. Give the daemon and SSCTL time to
++     * come up; 4s stays well before the framework's StartSensorService (~12s).
++     */
++    sleep(4);
++
+     return defaultPassthroughServiceImplementation<ISensors>(2);
+ }
+-- 
+2.25.1
+
