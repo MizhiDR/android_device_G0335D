@@ -85,6 +85,19 @@ PRODUCT_SEPOLICY_SPLIT_OVERRIDE := true
 # 不要指望它影响编译期链接，编译期行为由 BOARD_VNDK_VERSION 决定。
 PRODUCT_TREBLE_LINKER_NAMESPACES_OVERRIDE := true
 
+# ---- Project Treble 阶段 D：FULL_TREBLE -----------------------------------
+# config.mk:669 对 PRODUCT_NOTICE_SPLIT_OVERRIDE 直接 $(error)，所以四项
+# requirement 只能靠 PRODUCT_FULL_TREBLE 一次性带出（config.mk:675-681：每个
+# requirement 未单独 override 时取 PRODUCT_FULL_TREBLE 的值）。
+# 结果：SEPOLICY_SPLIT / TREBLE_LINKER_NAMESPACES / ENFORCE_VINTF_MANIFEST /
+# NOTICE_SPLIT 全 true -> main.mk:223 写出 ro.treble.enabled=true。
+# 副作用核实：NOTICE_SPLIT 在本树除 config.mk 的 requirement 位外无任何消费点；
+# ENFORCE_VINTF_MANIFEST 只在 build/make/target/board/Android.mk:46 传给
+# assemble_vintf（该规则仅在定义 DEVICE_MANIFEST_FILE 时生效，本设备不走）。
+# 前提：rootdir/etc/manifest.xml 必须带 <sepolicy>29.0</sepolicy>，否则运行时
+# checkvintf 判 "Sepolicy version 0.0 doesn't satisify"，init 直接 fatal。
+PRODUCT_FULL_TREBLE_OVERRIDE := true
+
 # Device uses high-density artwork where available
 PRODUCT_AAPT_CONFIG := normal
 PRODUCT_AAPT_PREF_CONFIG := xxhdpi

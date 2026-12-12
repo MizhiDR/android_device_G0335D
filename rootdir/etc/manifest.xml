@@ -18,6 +18,14 @@
   其余 29~50 条均为 optional，未实现的不声明。
 -->
 <manifest version="1.0" type="device">
+    <!-- 阶段 D：设备 sepolicy 版本。运行时 checkvintf 拿它去比对
+         /system/etc/vintf/compatibility_matrix.device.xml 的
+         <sepolicy-version>26/27/28/29；缺这段会被判 0.0 而 fatal。
+         本包不是 assemble_vintf 生成的，BOARD_SEPOLICY_VERS 注入
+         不会生效，必须手写。 -->
+    <sepolicy>
+        <version>29.0</version>
+    </sepolicy>
     <hal format="hidl">
         <name>android.hardware.audio</name>
         <transport>hwbinder</transport>
