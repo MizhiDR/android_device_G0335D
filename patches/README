@@ -1,0 +1,106 @@
+This is patch directory
+
+cd WORKING_DIR
+sh patches/install.sh
+sh patches/uninstall.sh
+
+Patches by target tree
+-----------------------
+
+system/sepolicy, device/qcom/sepolicy
+    cm-14.1 policyvers bump, needed before the prebuilt policy is linked.
+
+frameworks/base
+    ConsumerIrManager / RemoteIrService, used by the IR blaster.
+
+hardware/interfaces
+    biometrics/fingerprint/2.1/default: start a /dev/binder thread pool in
+    the HIDL service.  The Goodix fingerprint HAL is a 7.1 blob that
+    registers its callback over /dev/binder, while HIDL only pumps
+    /dev/hwbinder, so without this the daemon's ACQUIRED/ENROLL_RESULT
+    transactions queue up in the kernel and the framework never sees a
+    single callback (enroll stalls at the "touch the sensor" screen).
+    Required for any build that keeps the prebuilt Goodix HAL.
+
+frameworks/av
+    media/libmedia: drop the build dependency on libmediadrm.  libmedia
+    references none of its symbols, yet the DT_NEEDED entry pulled
+    libmediadrm into rild, where the 2.6.1 libprotobuf-cpp-ful7 blob won
+    the symbol lookup for VerifyVersion(3,0,0) and rild aborted at
+    startup.  Required for any build that keeps the Qualcomm ril blobs.
+
+
+Local AOSP-side patches (local/ subdir)
+---------------------------------------
+
+These five cannot live in this device tree, they touch AOSP repos, so they are
+kept here and applied with:
+
+    sh device/gree/g0335d/patches/apply_local_patches.sh
+
+They are applied with "git apply" (they carry no commit message), so
+install.sh above does not cover them.
+
+build/make
+    0001-build-apk-ship-java-resources.patch
+    package_internal.mk: after the dex step, also merge the java resources that
+    were packed into classes.jar.  With JSACK disabled the apk path used to
+    carry only classes.dex (the Jack path had add-carried-jack-resources), so
+    every non-Android resource file in a module's classes.jar was silently
+    dropped.  Needed by Dialer below.
+
+packages/apps/Dialer
+    0002-dialer-ship-libphonenumber-geodata.patch
+    Declare both libphonenumber resource roots as java resources:
+    external/libphonenumber/geocoder/src (558 geocoding data files) and
+    external/libphonenumber/libphonenumber/src (253 PhoneNumberMetadataProto_*
+    plus 238 ShortNumberMetadataProto_*).  Both are read with
+    getResourceAsStream() straight from the apk root, and there are two
+    separate failures if either set is missing: without the geocoding data
+    PrefixFileReader gets a null InputStream and
+    PhoneNumberOfflineGeocoder throws NPE inside
+    CallerInfo.updateGeoDescription(), which kills the whole Dialer process
+    on every call; without the number-plan metadata PhoneNumberUtil.parse()
+    throws IllegalStateException("missing metadata:
+    .../PhoneNumberMetadataProto_CN") from the same call path.  In both cases
+    the RIL side is fine - only the Dialer process dies.
+
+    The same patch also wraps PhoneNumberOfflineGeocoder.getInstance() in
+    PhoneNumberHelper in a try/catch, so that a future packaging regression
+    drops the caller-location string instead of taking the whole Dialer
+    process down in the middle of a call.
+
+frameworks/opt/telephony
+    0003-telephony-default-data-subscription.patch
+    SubscriptionInfoUpdater: when MULTI_SIM_DATA_CALL_SUBSCRIPTION is still -1
+    (settings reset) and exactly one subscription is active, set it as the
+    default data subscription.  Otherwise PhoneSwitcher never marks a phone
+    active and TelephonyNetworkFactory keeps mIsActive=false/mIsDefault=false,
+    so DcTracker.requestNetwork() is never called, every ApnContext stays
+    disabled and not a single SETUP_DATA_CALL is sent - mobile data looks dead
+    although the modem registered data service and the APN list is fine.
+
+frameworks/base
+    0004-services-domestic-captive-portal.patch
+    services/.../connectivity/NetworkMonitor: point the connectivity probe at
+    domestic endpoints (connect.rom.miui.com for both HTTP and HTTPS,
+    hicloud / vivo as fallbacks) and default to plain HTTP.  The stock
+    values are Google endpoints, which are unreachable from mainland China:
+    the probe times out, the network keeps everValidated=false and every
+    app that consults ConnectivityManager concludes there is no internet -
+    the browser shows a blank page and store downloads never start, even
+    though the link itself moves 30 Mbps.  With CAPTIVE_PORTAL_MODE=0 the
+    probe is skipped entirely, which also disables the WiFi captive portal
+    prompt, so fixing the endpoints is the correct fix.
+
+packages/apps/SetupWizard
+    0005-setupwizard-receiver-guard.patch
+    PhoneMonitor.onSetupFinished(): clear sInstance and tolerate an already
+    unregistered broadcast receiver.  SetupWizardExitActivity.onCreate() calls
+    it immediately before launchHome() + finish(), so the activity can be
+    created twice; the second pass threw
+    "IllegalArgumentException: Receiver not registered" from
+    unregisterReceiver() and killed org.lineageos.setupwizard with
+    "Unfortunately, Setup Wizard has stopped" right after the wizard ended.
+    Cosmetic on an already provisioned device (user_setup_complete=1), but it
+    shows up in the crash buffer on every re-run of the exit activity.

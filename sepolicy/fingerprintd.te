@@ -1,0 +1,9 @@
+#goodix_fingerprint
+binder_call(fingerprintd, gx_fpd);
+allow fingerprintd gx_fpd_service:service_manager find;
+
+# For Goodix fingerprint
+# r_file_perms 在 10 里含 ioctl，普通文件类型被 neverallowxperm 禁止，写死权限。
+allow fingerprintd gx_fpd_lib_file:file { getattr open read };
+allow fingerprintd gx_fpd_lib_file:chr_file { read open getattr ioctl setattr };
+allow fingerprintd gx_fp_lib_file:chr_file { read open getattr ioctl setattr };

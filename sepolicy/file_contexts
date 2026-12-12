@@ -1,0 +1,26 @@
+# Goodix fingerprint
+# 用 AOSP 的 (vendor|system/vendor) 正则写法。10 的 sepolicy_tests 是按
+# file_contexts 里 pattern 字符串的字面前缀判定归属：写成 /system/vendor/...
+# 会被当成 /system 侧而要求 system_file_type，写成 /vendor/... 又要求
+# vendor_file_type。只有正则形式两边都不误判，且运行时两个路径都能匹配。
+/(vendor|system/vendor)/bin/gx_fpd u:object_r:gx_fpd_exec:s0
+
+# Goodix device nodes
+/dev/gf66xx-spi     u:object_r:gx_fpd_device:s0
+/dev/ttyACM[0-9]*   u:object_r:gx_fpd_device:s0
+/dev/goodix_fp*     u:object_r:gx_fpd_device:s0
+
+# Goodix fingerprint data directory (templates + FAR/FRR test data).
+# Without this rule /data/gf_data falls back to system_data_file, so the
+# allows against gx_fpd_data_file in gx_fpd.te never match.
+/data/gf_data(/.*)? u:object_r:gx_fpd_data_file:s0
+
+# RIL：/vendor/bin/hw/rild 由 AOSP 的 vendor/file_contexts 提供
+# (/(vendor|system/vendor)/bin/hw/rild)，此处不再重复定义。
+
+# SAR 下预置的挂载点目录。10 里 firmware_file/bt_firmware_file 已被删除，
+# 统一给 vendor_file；运行时挂载后标签由各分区根目录 xattr 覆盖。
+# /persist 与 /dsp 已由 vendor 侧 file_contexts 定义（mnt_vendor_file /
+# adsprpcd_file），此处不重复。
+/firmware(/.*)?     u:object_r:vendor_file:s0
+/bt_firmware(/.*)?  u:object_r:vendor_file:s0

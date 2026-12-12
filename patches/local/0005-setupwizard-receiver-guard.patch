@@ -1,0 +1,27 @@
+diff --git a/src/org/lineageos/setupwizard/util/PhoneMonitor.java b/src/org/lineageos/setupwizard/util/PhoneMonitor.java
+index 819c97d..c4149f1 100644
+--- a/src/org/lineageos/setupwizard/util/PhoneMonitor.java
++++ b/src/org/lineageos/setupwizard/util/PhoneMonitor.java
+@@ -147,8 +147,20 @@ public class PhoneMonitor {
+     }
+ 
+     public static void onSetupFinished() {
+-        if (sInstance != null) {
+-            sInstance.mContext.unregisterReceiver(sInstance.mIntentReceiver);
++        PhoneMonitor instance = sInstance;
++        if (instance != null) {
++            sInstance = null;
++            try {
++                instance.mContext.unregisterReceiver(instance.mIntentReceiver);
++            } catch (IllegalArgumentException e) {
++                // SetupWizardExitActivity.onCreate() calls this right before
++                // launchHome() + finish(), so the activity can be created a
++                // second time; the second call then unregisters a receiver
++                // that is already gone and the process used to die with
++                // "IllegalArgumentException: Receiver not registered".
++                // There is nothing left to tear down at that point.
++                Log.w(TAG, "PhoneMonitor receiver already unregistered", e);
++            }
+         }
+     }
+ 

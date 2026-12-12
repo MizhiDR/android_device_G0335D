@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 10 的 PermissionManagerService.systemReady() 会校验 priv-app 申请的
+  signature|privileged 权限是否在白名单里，缺一条就抛 IllegalStateException
+  让 system_server 崩溃重启。8.1 时代没有这条校验，qcom 的两个闭源 priv-app
+  因此从未申请过白名单。
+
+  com.qualcomm.qcrilmsgtunnel / com.qualcomm.qti.tetherservice
+  都装在 /system/priv-app 下，故白名单放 /system/etc/permissions。
+-->
+<permissions>
+    <privapp-permissions package="com.qualcomm.qcrilmsgtunnel">
+        <permission name="android.permission.INTERACT_ACROSS_USERS"/>
+    </privapp-permissions>
+
+    <privapp-permissions package="com.qualcomm.qti.tetherservice">
+        <permission name="android.permission.INTERACT_ACROSS_USERS"/>
+    </privapp-permissions>
+</permissions>

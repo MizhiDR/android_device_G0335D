@@ -1,0 +1,15 @@
+diff --git a/core/package_internal.mk b/core/package_internal.mk
+index 97d7aa7..d38484c 100644
+--- a/core/package_internal.mk
++++ b/core/package_internal.mk
+@@ -657,6 +657,10 @@ ifeq ($(full_classes_jar),)
+ 	$(if $(PRIVATE_EXTRA_JAR_ARGS),$(call add-java-resources-to,$@))
+ else  # full_classes_jar
+ 	$(add-dex-to-package)
++# The javac/d8 path does not carry the java resources that were packed into
++# classes.jar (only the Jack path used to, via add-carried-jack-resources),
++# so put them into the apk here as well.
++	$(if $(PRIVATE_EXTRA_JAR_ARGS),$(call add-java-resources-to,$@))
+ endif  # full_classes_jar
+ ifdef LOCAL_JACK_ENABLED
+ 	$(add-carried-jack-resources)
