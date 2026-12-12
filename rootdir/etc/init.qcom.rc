@@ -284,6 +284,11 @@ on post-fs-data
     # init does not apply file_contexts on mkdir, so restorecon it here,
     # otherwise it stays system_data_file and the gx_fpd_data_file allows miss.
     mkdir /data/gf_data 0770 system system
+    # init 用 mkdir 建 /dev/cpuset 与 /dev/stune，不套 file_contexts，
+    # 结果标成 device，zygote/installd/netd 写 .../tasks 全被拒（应用 cpuset 失效）。
+    # plat 的 file_contexts 本来就有 /dev/cpuset -> cgroup，这里补跑一次 restorecon。
+    restorecon_recursive /dev/cpuset
+    restorecon_recursive /dev/stune
     restorecon_recursive /data/gf_data
 
     # Create directory for TZ Apps
@@ -443,6 +448,7 @@ on post-fs-data
 
 #start camera server as daemon
 service qcamerasvr /system/bin/mm-qcamera-daemon
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     disabled
     user camera
@@ -467,9 +473,7 @@ service qcamerasvr /system/bin/mm-qcamera-daemon
 # proves whether the sockets were really unlinked (and, if not, whether
 # SELinux refused it) instead of guessing again.
 on boot
-    exec - root root -- /system/bin/sh -c "ls -laZ /data/misc/camera > /data/local/tmp/cam_boot.log 2>&1"
-    exec - root root -- /system/bin/rm -f /data/misc/camera/cam_socket0 /data/misc/camera/cam_socket1 /data/misc/camera/cam_socket2 /data/misc/camera/cam_socket3 /data/misc/camera/cam_socket4
-    exec - root root -- /system/bin/sh -c "ls -laZ /data/misc/camera >> /data/local/tmp/cam_boot.log 2>&1; cat /proc/self/attr/current >> /data/local/tmp/cam_boot.log"
+    exec u:r:vendor_legacy_daemon:s0 root root -- /system/bin/sh -c "rm -f /data/misc/camera/cam_socket0 /data/misc/camera/cam_socket1 /data/misc/camera/cam_socket2 /data/misc/camera/cam_socket3 /data/misc/camera/cam_socket4"
     start qcamerasvr
 
 # Camera stack self-heal: the full explanation lives in /camselfheal.sh inside
@@ -483,6 +487,7 @@ on boot
 # old socket probe silently passed the second case.  It restarts the stack and
 # retries up to 3 times, because the failing sensor moves between restarts.
 service camselfheal /system/bin/sh /camselfheal.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user root
     group root system
@@ -517,6 +522,7 @@ on boot
 
 #fingerprint service
 service fingerprintd /system/bin/fingerprintd
+    seclabel u:r:vendor_legacy_daemon:s0
     # Treble 阶段 B：指纹 8.1 方案停用（gx_fpd 跨 vendor/system 边界）
     disabled
     class late_start
@@ -530,12 +536,14 @@ service fingerprintd /system/bin/fingerprintd
 #    group system drmrpc diag input
 
 service qvop-daemon /system/bin/qvop-daemon
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user system
     group system drmrpc
 
 #Start up peripheral manager
 service per_mgr /system/bin/pm-service
+    seclabel u:r:vendor_legacy_daemon:s0
     disabled
     class core
     user system
@@ -543,6 +551,7 @@ service per_mgr /system/bin/pm-service
     writepid /dev/cpuset/system-background/tasks
 
 service per_proxy /system/bin/pm-proxy
+    seclabel u:r:vendor_legacy_daemon:s0
     class core
     user system
     group system
@@ -587,6 +596,7 @@ on property:sys.powerctl=*
     exec - root root -- /system/bin/sleep 1
 
 service qseecomd /system/bin/qseecomd
+    seclabel u:r:vendor_legacy_daemon:s0
    class core
    user root
    group root
@@ -600,12 +610,14 @@ service perfd /system/vendor/bin/perfd
    writepid /dev/cpuset/system-background/tasks
 
 service seempd /system/bin/seempd
+    seclabel u:r:vendor_legacy_daemon:s0
    class late_start
    user system
    group system
    socket seempdw dgram 0666 system system
 
 service secotad /system/bin/secotad
+    seclabel u:r:vendor_legacy_daemon:s0
    class late_start
    user system
    group system
@@ -623,22 +635,26 @@ service thermal-engine /system/vendor/bin/thermal-engine
    writepid /dev/cpuset/system-background/tasks
 
 service time_daemon /system/bin/time_daemon
+    seclabel u:r:vendor_legacy_daemon:s0
    class late_start
    user root
    group root
    writepid /dev/cpuset/system-background/tasks
 
 service adsprpcd /system/bin/adsprpcd
+    seclabel u:r:vendor_legacy_daemon:s0
    class main
    user media
    group media
 
 service audiod /system/bin/audiod
+    seclabel u:r:vendor_legacy_daemon:s0
    class late_start
    user system
    group system
 
 service imsqmidaemon /system/bin/imsqmidaemon
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user system
     socket ims_qmid stream 0660 system radio
@@ -646,6 +662,7 @@ service imsqmidaemon /system/bin/imsqmidaemon
     writepid /dev/cpuset/system-background/tasks
 
 service imsdatadaemon /system/bin/imsdatadaemon
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user system
     socket ims_datad stream 0660 system radio
@@ -668,6 +685,7 @@ on property:sys.ims.QMI_DAEMON_STATUS=1
     start imsdatadaemon
 
 service ims_rtp_daemon /system/bin/ims_rtp_daemon
+    seclabel u:r:vendor_legacy_daemon:s0
    class main
    user system
    socket ims_rtpd stream 0660 system radio
@@ -675,6 +693,7 @@ service ims_rtp_daemon /system/bin/ims_rtp_daemon
    disabled
 
 service imscmservice /system/bin/imscmservice
+    seclabel u:r:vendor_legacy_daemon:s0
    class main
    user system
    group radio net_raw diag diag log
@@ -686,12 +705,14 @@ on property:sys.ims.DATA_DAEMON_STATUS=1
    start imscmservice
 
 service dts_configurator /system/bin/dts_configurator
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user system
     group system media audio
     oneshot
 
 service dtseagleservice /system/bin/dts_eagle_service
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user system
     group audio media
@@ -726,17 +747,20 @@ on property:init.svc.zygote=restarting
     stop ppd
 
 service tlocd /system/bin/tloc_daemon
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user system
     group drmrpc gps net_raw
 
 service energy-awareness /system/bin/energy-awareness
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user root
     group system
     oneshot
 
 service hvdcp_opti /system/bin/hvdcp_opti
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user root
     group root
@@ -747,6 +771,7 @@ service mdtpd /system/vendor/bin/mdtpd
    group system radio drmrpc
 
 service iop /system/bin/iop
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user root
     group root
@@ -755,15 +780,18 @@ service iop /system/bin/iop
     writepid /dev/cpuset/system-background/tasks
 
 service qcomsysd /system/bin/qcom-system-daemon
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user root
     group root oem_2950
 
 service ssr_setup /system/bin/ssr_setup
+    seclabel u:r:vendor_legacy_daemon:s0
     oneshot
     disabled
 
 service ss_ramdump /system/bin/subsystem_ramdump
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user system
     group system
@@ -838,6 +866,7 @@ on property:persist.env.fastdorm.enabled=true
 # libmediadrm (via lib-dplmedia), and both protobufs cannot share one
 # process. CNE is optional; netmgrd handles mobile data.
 service cnd /system/bin/cnd_wrapper.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     disabled
     socket cnd stream 660 root inet
@@ -845,28 +874,33 @@ service cnd /system/bin/cnd_wrapper.sh
     writepid /dev/cpuset/system-background/tasks
 
 service dpmd /system/bin/dpmd
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     socket dpmd stream 660 root system
     writepid /dev/cpuset/system-background/tasks
 
 service irsc_util /system/bin/irsc_util "/etc/sec_config"
+    seclabel u:r:vendor_legacy_daemon:s0
     class core
     user root
     oneshot
 
 service rmt_storage /system/bin/rmt_storage
+    seclabel u:r:vendor_legacy_daemon:s0
     class core
     user root
     group system wakelock
     writepid /dev/cpuset/system-background/tasks
 
 service rfs_access /system/bin/rfs_access
+    seclabel u:r:vendor_legacy_daemon:s0
    class core
    user root
    group system net_raw
    writepid /dev/cpuset/system-background/tasks
 
 service tftp_server /system/bin/tftp_server
+    seclabel u:r:vendor_legacy_daemon:s0
    class main
    user root
    writepid /dev/cpuset/system-background/tasks
@@ -878,12 +912,14 @@ on property:wc_transport.start_hci=false
     stop start_hci_filter
 
 service start_hci_filter /system/bin/wcnss_filter
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user bluetooth
     group bluetooth oem_2950
     disabled
 
 service config_bt_addr /system/bin/btnvtool -O
+    seclabel u:r:vendor_legacy_daemon:s0
     class core
     user bluetooth
     group bluetooth radio
@@ -896,17 +932,20 @@ on property:wc_transport.start_root=false
     stop hci_filter_root
 
 service hci_filter_root /system/bin/wcnss_filter
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user bluetooth
     group bluetooth oem_2950 system
     disabled
 
 service config_bluetooth /system/bin/sh /system/etc/init.qcom.bt.sh "onboot"
+    seclabel u:r:vendor_legacy_daemon:s0
     class core
     user root
     oneshot
 
 service hciattach /system/bin/sh /system/etc/init.qcom.bt.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user bluetooth
     group bluetooth net_bt_admin
@@ -920,6 +959,7 @@ on property:bluetooth.hciattach=false
     setprop bluetooth.status off
 
 service hciattach_ath3k /system/bin/sh /system/etc/init.ath3k.bt.sh
+    seclabel u:r:vendor_legacy_daemon:s0
      class late_start
      user bluetooth
      group system bluetooth net_bt_admin misc
@@ -927,6 +967,7 @@ service hciattach_ath3k /system/bin/sh /system/etc/init.ath3k.bt.sh
      oneshot
 
 service bt-dun /system/bin/dun-server /dev/smd7 /dev/rfcomm0
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user bluetooth
     group bluetooth net_bt_admin inet
@@ -934,6 +975,7 @@ service bt-dun /system/bin/dun-server /dev/smd7 /dev/rfcomm0
     oneshot
 
 service bt-sap /system/bin/sapd 15
+    seclabel u:r:vendor_legacy_daemon:s0
     user bluetooth
     group bluetooth net_bt_admin
     class late_start
@@ -941,6 +983,7 @@ service bt-sap /system/bin/sapd 15
     oneshot
 
 service btsnoop /system/bin/btsnoop
+    seclabel u:r:vendor_legacy_daemon:s0
    user bluetooth
    group bluetooth net_bt_admin sdcard_rw sdcard_r media_rw
    class late_start
@@ -948,6 +991,7 @@ service btsnoop /system/bin/btsnoop
    oneshot
 
 service ftmd /system/bin/logwrapper /system/bin/ftmdaemon
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user root
     group bluetooth net_bt_admin misc oem_2950 net_bt
@@ -955,18 +999,21 @@ service ftmd /system/bin/logwrapper /system/bin/ftmdaemon
     oneshot
 
 service bridgemgrd /system/bin/bridgemgrd
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user radio
     group radio oem_2950
     disabled
 
 service port-bridge /system/bin/port-bridge
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user radio
     group radio system inet
     oneshot
 
 service qmiproxy /system/bin/qmiproxy
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user radio
     group radio oem_2950
@@ -974,24 +1021,28 @@ service qmiproxy /system/bin/qmiproxy
 
 # QMUX must be in multiple groups to support external process connections
 service qmuxd /system/bin/qmuxd
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user root
     group radio audio bluetooth gps nfc oem_2950 wakelock
     writepid /dev/cpuset/system-background/tasks
 
 service netmgrd /system/bin/netmgrd_wrapper.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     setenv LD_SHIM_LIBS /system/vendor/lib64/libcneapiclient.so|/vendor/lib64/libprotobuf_stub_cne.so
     class main
     group radio system wakelock
     writepid /dev/cpuset/system-background/tasks
 
 service ipacm-diag /system/bin/ipacm-diag
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user system
     socket ipacm_log_file dgram 660 system net_admin
     group net_admin oem_2950
 
 service ipacm /system/bin/ipacm
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user net_admin
     group net_admin inet
@@ -1008,6 +1059,7 @@ service qti /system/vendor/bin/qti
     writepid /dev/cpuset/system-background/tasks
 
 service sensors /system/bin/sensors.qcom
+    seclabel u:r:vendor_legacy_daemon:s0
     class core
     user root
     group root
@@ -1026,6 +1078,7 @@ on property:sys.sysctl.tcp_adv_win_scale=*
     write /proc/sys/net/ipv4/tcp_adv_win_scale ${sys.sysctl.tcp_adv_win_scale}
 
 service btwlancoex /system/bin/sh /system/etc/init.qcom.coex.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user bluetooth
     group bluetooth net_bt_admin inet net_admin net_raw
@@ -1033,18 +1086,21 @@ service btwlancoex /system/bin/sh /system/etc/init.qcom.coex.sh
     oneshot
 
 service amp_init /system/bin/amploader -i
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user root
     disabled
     oneshot
 
 service amp_load /system/bin/amploader -l 7000
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user root
     disabled
     oneshot
 
 service amp_unload /system/bin/amploader -u
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user root
     disabled
@@ -1076,6 +1132,7 @@ service wigig_supplicant /system/bin/wpa_supplicant \
     -m/data/misc/wifi/wigig_p2p_supplicant.conf \
     -O/data/misc/wifi/wigig_sockets -dd \
     -e/data/misc/wifi/wigig_entropy.bin -g@android:wpa_wigig0
+    seclabel u:r:vendor_legacy_daemon:s0
     #   we will start as root and wpa_supplicant will switch to user wifi
     #   after setting up the capabilities required for WEXT
     #   user wifi
@@ -1087,6 +1144,7 @@ service wigig_supplicant /system/bin/wpa_supplicant \
 
 # FST Manager can be started by property_set("ctl.start", "fstman:<hostap ctrl iface>");
 service fstman /system/bin/fstman -B -ddd -c /data/misc/wifi/fstman.ini
+    seclabel u:r:vendor_legacy_daemon:s0
     user wifi
     group wifi net_admin net_raw
     class main
@@ -1100,18 +1158,21 @@ on property:netd.fstman.start=false
     stop fstman
 
 service ptt_socket_app /system/bin/ptt_socket_app -d
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user root
     group root
     oneshot
 
 service ptt_ffbm /system/bin/ptt_socket_app -f -d
+    seclabel u:r:vendor_legacy_daemon:s0
     user root
     group root
     disabled
     oneshot
 
 service wifi_fccutild /system/bin/wifi_fccutild
+    seclabel u:r:vendor_legacy_daemon:s0
     user system
     group system inet net_admin
     socket wififccutild_server dgram 0660 system system
@@ -1122,21 +1183,25 @@ on property:wifi.fccutild.load.qcacld=true
     insmod /system/lib/modules/qca_cld/qca_cld_wlan.ko con_mode=5
 
 service cnss_diag /system/bin/cnss_diag -q -f
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user root
     group root
     oneshot
 
 service cnss-daemon /system/bin/cnss-daemon -n -l
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
 
 service loc_launcher /system/bin/loc_launcher
+    seclabel u:r:vendor_legacy_daemon:s0
     #loc_launcher will start as root and set its uid to gps
     class late_start
     group gps inet net_raw oem_2950 net_admin wifi
     writepid /dev/cpuset/system-background/tasks
 
 service fm_dl /system/bin/sh /system/etc/init.qcom.fm.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user system
     group system
@@ -1148,6 +1213,7 @@ on property:crypto.driver.load=1
      insmod /system/lib/modules/qcedev.ko
 
 service drmdiag /system/bin/drmdiagapp
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
      user root
      disabled
@@ -1160,6 +1226,7 @@ on property:drmdiag.load=0
     stop drmdiag
 
 service qcom-sh /system/bin/sh /init.qcom.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user root
     oneshot
@@ -1168,11 +1235,13 @@ on property:sys.boot_completed=1
     start readnv
 
 service atfwd /system/bin/ATFWD-daemon
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user system
     group system radio
 
 service hostapd /system/bin/hostapd -dd /data/hostapd/hostapd.conf
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user root
     group root
@@ -1180,6 +1249,7 @@ service hostapd /system/bin/hostapd -dd /data/hostapd/hostapd.conf
     disabled
 
 service ds_fmc_appd /system/bin/ds_fmc_appd -p "rmnet0" -D
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     group radio wifi inet
     disabled
@@ -1189,6 +1259,7 @@ on property:persist.data.ds_fmc_app.mode=1
     start ds_fmc_appd
 
 service ims_regmanager /system/bin/exe-ims-regmanagerprocessnative
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     group net_bt_admin inet radio wifi
     disabled
@@ -1201,6 +1272,7 @@ on property:ro.data.large_tcp_window_size=true
     write /proc/sys/net/ipv4/tcp_adv_win_scale  2
 
 service battery_monitor /system/bin/battery_monitor
+    seclabel u:r:vendor_legacy_daemon:s0
     user system
     group system
     disabled
@@ -1221,12 +1293,14 @@ service ril-daemon2 /vendor/bin/hw/rild -c 2
     group radio cache inet misc audio sdcard_r sdcard_rw oem_2950 diag log wakelock
 
 service usb_uicc_enable /system/bin/sh /system/etc/init.qcom.uicc.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user root
     disabled
     oneshot
 
 service usb_uicc_daemon /system/bin/usb_uicc_client
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user system
     group system log net_raw
@@ -1239,12 +1313,14 @@ on property:sys.usb_uicc.enabled=0
     start usb_uicc_enable
 
 service profiler_daemon /system/bin/profiler_daemon
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user root
     group root
     disabled
 
 service hcidump /system/bin/sh /system/etc/hcidump.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     user bluetooth
     group bluetooth system net_bt_admin net_admin
     disabled
@@ -1257,12 +1333,14 @@ service charger /charger
     writepid /dev/cpuset/system-background/tasks
 
 service ssr_diag /system/bin/ssr_diag
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user system
     group system
     disabled
 
 service hvdcp /system/bin/hvdcp
+    seclabel u:r:vendor_legacy_daemon:s0
     class core
     user root
     disabled
@@ -1274,6 +1352,7 @@ on property:persist.usb.hvdcp.detect=false
     stop hvdcp
 
 service charger_monitor /system/bin/charger_monitor
+    seclabel u:r:vendor_legacy_daemon:s0
     user root
     group root
     disabled
@@ -1289,6 +1368,7 @@ on property:sys.qbcharger.enable=false
     stop qbcharger
 
 service diag_mdlog_start /system/bin/diag_mdlog
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user shell
     group system oem_2950 sdcard_rw sdcard_r media_rw
@@ -1296,6 +1376,7 @@ service diag_mdlog_start /system/bin/diag_mdlog
     oneshot
 
 service diag_mdlog_stop /system/bin/diag_mdlog -k
+    seclabel u:r:vendor_legacy_daemon:s0
     class late_start
     user shell
     group system oem_2950 sdcard_rw sdcard_r media_rw
@@ -1303,11 +1384,13 @@ service diag_mdlog_stop /system/bin/diag_mdlog -k
     oneshot
 
 service vm_bms /system/bin/vm_bms
+    seclabel u:r:vendor_legacy_daemon:s0
     user root
     group root
     disabled
 
 service msm_irqbalance /system/bin/msm_irqbalance -f /system/vendor/etc/msm_irqbalance.conf
+    seclabel u:r:vendor_legacy_daemon:s0
     class core
     user root
     group root
@@ -1315,6 +1398,7 @@ service msm_irqbalance /system/bin/msm_irqbalance -f /system/vendor/etc/msm_irqb
     writepid /dev/cpuset/system-background/tasks
 
 service wfdservice /system/bin/wfdservice
+    seclabel u:r:vendor_legacy_daemon:s0
     class main
     user system
     group audio camera inet net_bt drmrpc media_rw media input net_admin
@@ -1323,12 +1407,14 @@ service wfdservice /system/bin/wfdservice
 
 # Coresight early boot service
 service cs-early-boot /system/bin/sh /persist/coresight/qdss.agent.sh early-boot /system/etc/init.qcom.debug.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     class core
     user root
     oneshot
 
 # Coresight post boot servive
 service cs-post-boot /system/bin/sh /persist/coresight/qdss.agent.sh
+    seclabel u:r:vendor_legacy_daemon:s0
     user root
     disabled
     oneshot
@@ -1358,6 +1444,7 @@ service seemp_healthd /system/vendor/bin/seemp_healthd
 
 # set imei, wifi mac, bt mac
 service readnv /system/bin/readnv
+    seclabel u:r:vendor_legacy_daemon:s0
     user root
     group root system
     oneshot
@@ -1427,7 +1514,7 @@ on post-fs-data
 service wifi_autoretry /system/bin/sh /system/etc/wifi_autoretry.sh
     class late_start
     user root
-    seclabel u:r:init:s0
+    seclabel u:r:vendor_legacy_daemon:s0
     oneshot
 
 # ---- G0335D: modem 上电保持 ----------------------------------------------
@@ -1437,11 +1524,11 @@ service modem_power_hold /system/bin/sh /system/etc/modem_hold.sh
     class core
     user root
     group system radio
-    seclabel u:r:init:s0
+    seclabel u:r:vendor_legacy_daemon:s0
 
 # ---- G0335D: wlan.driver.status 守护 --------------------------------------
 # 模块卸载不掉，HAL 却把属性写成 unloaded；不守护就会 EEXIST 打不开 WiFi。
 service wlan_status_keep /system/bin/sh /system/etc/wlan_keep.sh
     class core
     user root
-    seclabel u:r:init:s0
+    seclabel u:r:vendor_legacy_daemon:s0

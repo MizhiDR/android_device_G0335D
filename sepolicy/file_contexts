@@ -18,9 +18,22 @@
 # RIL：/vendor/bin/hw/rild 由 AOSP 的 vendor/file_contexts 提供
 # (/(vendor|system/vendor)/bin/hw/rild)，此处不再重复定义。
 
-# SAR 下预置的挂载点目录。10 里 firmware_file/bt_firmware_file 已被删除，
-# 统一给 vendor_file；运行时挂载后标签由各分区根目录 xattr 覆盖。
-# /persist 与 /dsp 已由 vendor 侧 file_contexts 定义（mnt_vendor_file /
-# adsprpcd_file），此处不重复。
-/firmware(/.*)?     u:object_r:vendor_file:s0
-/bt_firmware(/.*)?  u:object_r:vendor_file:s0
+# SAR 下预置的挂载点目录。/persist 与 /dsp 已由 vendor 侧 file_contexts
+# 定义（mnt_vendor_file / adsprpcd_file），此处不重复。
+#
+# /firmware 与 /bt_firmware 必须用 qcom 的 firmware_file / bt_firmware_file：
+# 只有带 contextmount_type 属性的类型才能进 fstab 的 context=（见
+# public/init.te:137 allow init contextmount_type:filesystem relabelto）。
+# 早先写的是 vendor_file —— 它没有 contextmount_type，permissive 下只记日志
+# 不返回错误，enforcing 下内核直接 EPERM，mount_all 失败进而卡开机动画。
+/firmware(/.*)?     u:object_r:firmware_file:s0
+/bt_firmware(/.*)?  u:object_r:bt_firmware_file:s0
+
+# app 域（coredomain）要 dlopen 的厂商库。domain.te:1000 禁止 coredomain
+# execute 普通 vendor_file_type，但 domain.te:1024 把 vendor_public_lib_file
+# 列入豁免，public/app.te:121 也给了 appdomain 的 execute/read/map。
+# 这两条就是 enforcing 下"基带没服务"的直接原因：com.android.phone 加载
+# libimsmedia_jni.so 被拒后崩溃重启，SIM 记录读不出来。
+/(vendor|system/vendor)/lib(64)?/libimsmedia_jni\.so   u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libQtiTether\.so      u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libqmi\.so            u:object_r:vendor_public_lib_file:s0

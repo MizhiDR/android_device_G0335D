@@ -1,0 +1,94 @@
+# ===== 阶段 E: enforcing 下核心域的缺口 =====
+# 只写实测 denied 里真实存在的访问，且遵守 public/init.te 与 domain.te 的
+# neverallow：
+#   init.te:  neverallow init sysfs:file { open read write }   （未标注的 sysfs 一律禁）
+#   init.te:  neverallow init { file_type fs_type }:file execute_no_trans
+#   domain.te: 非 coredomain 不得访问 core_data_file_type（radio_data_file 属于它）
+# 所以下面没有一条是 allow init sysfs:file，电池/LED 节点改用 genfscon 标注。
+
+# ---- init 自己的 sysfs / proc 写入 ----
+# 这些节点在 qcom 的 file.te 里已有专有类型，不是裸 sysfs，因此可以授权。
+allow init sysfs_boot_adsp:file open;
+allow init sysfs_slpi:file open;
+allow init sysfs_poweron_alarm:file { open write setattr };
+allow init sysfs_devices_system_cpu:file write;
+allow init sysfs_bluetooth_writable:file setattr;
+allow init sysfs_leds:file { open write setattr };
+allow init proc:file write;
+allow init socket_device:sock_file { create setattr };
+
+
+# init 的内置 rm 删 /data/misc/camera/cam_socketN（摄像头栈启动前的清理）。
+# camera_data_file 不是 shell_data_file，init 不在 neverallow 的 禁列里。
+allow init camera_data_file:dir { remove_name write };
+allow init camera_data_file:file unlink;
+
+# fstab 里 /firmware、/bt_firmware 用 context=firmware_file / bt_firmware_file
+# 挂 vfat。这两个类型带 contextmount_type，init.te:137 已经给了 relabelto；
+# 这里把 associate/mount/relabelfrom 一并补齐（内核 superblock_doinit 的
+# unlabeled 分支会查 associate，失败同样是 EPERM -> 挂载失败 -> 卡开机）。
+allow init { firmware_file bt_firmware_file }:filesystem { associate mount relabelfrom relabelto };
+
+# full_treble 之后 public/servicemanager.te 里那条
+#   not_full_treble(`allow servicemanager nonplat_service_contexts_file:file r_file_perms;')
+# 被关掉了，servicemanager 读不到 /vendor/etc/selinux/vendor_service_contexts，
+# 厂商 legacy 服务注册时的标签就只能走默认值。不影响启动，但要补回来。
+allow servicemanager nonplat_service_contexts_file:file r_file_perms;
+
+# ---- 电量一会 0% 的根因 ----
+# healthd 读 /sys/devices/soc/qpnp-smbcharger-16/power_supply/{battery,dc,usb}/*，
+# 这些节点原来没有标签，落到 sysfs。public/healthd.te 已经有
+# r_dir_file(healthd, sysfs_batteryinfo)，只要给节点打上 sysfs_batteryinfo 即可，
+# 不需要（也不允许）写 allow healthd sysfs:file。
+# 标签规则见 sepolicy/genfs_contexts。
+
+# ---- rild ----
+# 7.1.2 的 rild 向 system 的 servicemanager 注册（8.1 服务模型），这在 Treble 下
+# 属于明令禁止的跨边界行为（binder_in_vendor_violators 那一类），无法用合法规则
+# 表达；同时它把状态写在 /data/misc/radio（core_data_file_type），非 coredomain
+# 一律禁写。为保住基带，只对 rild 这一个域开 permissive，其余域不受影响。
+permissive rild;
+
+# ===== 阶段 E-3: telephony / audio / bluetooth =====
+# 现象：enforcing 下手机没服务（gsm.sim.state=READY，IMSI 读不出，RAT=Unknown），
+# 切 setenforce 0 立刻恢复 LOADED / LTE / CHN-CT。日志显示 com.android.phone
+# 反复重启（pid 一路涨到 26514），radio 域加载 libimsmedia_jni.so 被拒。
+
+# public/app.te:91 那条 not_full_treble(allow { appdomain } vendor_file:file
+# x_file_perms) 在 FULL_TREBLE 下被丢掉，7.1.2 的 IMS JNI、QtiTether 等库却还在
+# /vendor/lib(64)，app 域一 dlopen 就 EACCES -> phone 反复重启 -> SIM 读不出来。
+# 直接放开 vendor_file 会撞 domain.te:1000（coredomain 不得 execute
+# vendor_file_type，radio/bluetooth/system_app 都属 coredomain），
+# 正解是把这些库单独标成 vendor_public_lib_file —— 它既在 domain.te:1024 的
+# 豁免清单里，又有 public/app.te:121 的 execute/read/map 授权。
+# 标签见 sepolicy/file_contexts。
+
+# qcrilmsgtunnel / org.codeaurora.ims 要访问 /dev/socket/qmux_radio
+# （qcom file_contexts: /dev/socket/qmux_radio(/.*)? u:object_r:qmuxd_socket:s0）
+allow radio qmuxd_socket:dir search;
+allow radio qmuxd_socket:sock_file { getattr read write ioctl };
+allow radio qmuxd_socket:unix_stream_socket { connectto read write getattr };
+
+# servicemanager 追查 vendor_legacy_daemon 进程的 /proc/<pid>
+allow servicemanager vendor_legacy_daemon:dir search;
+
+# QCOM audio HAL 想 search /data/misc/audioserver，但 audio_data_file 属于
+# core_data_file_type，domain.te:877 禁止非 coredomain 访问 —— 这条没法表达。
+# 该目录只是 audioserver 自己用的持久化状态，HAL 读不到不影响放音/录音。
+# 注意：sound_trigger_mixer_paths.xml 仍在 /system/etc（移植时没挪到 /vendor/etc），
+# hal_audio_default 读不了 —— 放开会撞 domain.te:1030（非 coredomain 全面禁读
+# system_file）。只影响 sound trigger（语音唤醒），不影响普通放音/录音，
+# 暂不处理；要根治得把该文件挪进 /vendor/etc。
+
+# QCOM bluetooth HAL 想 search /data/misc/bluedroid，同样撞
+# domain.te:877（bluetooth_data_file 是 core_data_file_type），无法表达。
+# /persist 那一条没撞 neverallow，保留。
+allow hal_bluetooth_qti persist_file:dir search;
+
+# ===== 阶段 E-4 =====
+# thermal-engine 不在那 84 个 legacy daemon 里，仍是 qcom 自己的域，实测：
+#   - 读不了 /sys/devices/.../virtual 下的 thermal zone（dir read 被拒）
+#   - 读不了 /system/etc/thermal-engine.conf（system_file，撞 domain.te:1030，
+#     非 coredomain 禁读 system_file，没法用 allow 表达）
+# 温控失效会真的烧机器，跟其余 7.1.2 daemon 一样给 permissive。
+permissive thermal-engine;

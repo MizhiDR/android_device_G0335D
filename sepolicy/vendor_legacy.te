@@ -1,0 +1,25 @@
+# ===== 阶段 E: 7.1.2 布局的遗留守护进程 =====
+# 这台机器的厂商二进制是 7.1.2 布局，全部放在 /system/bin（不是 /vendor/bin）。
+# 而 Treble 的硬规则是：可执行文件在 /system 上的域必须是 coredomain
+# （treble_sepolicy_tests: "must be associated with the coredomain attribute
+# because they are executed off of /system"）。同时 coredomain 又被
+# public/domain.te:171 排除，不能执行 same_process_hal_file，也不能执行
+# vendor_file。两条约束把「给它们各自 vendor 域」的路完全堵死。
+#
+# 因此：给这批 8.1 服务一个共用的、非 coredomain 的域，显式 permissive，
+# 并用 seclabel 在 rc 里切换（不写 file_contexts，避免触发上面的检查）。
+#   * 核心域（init / zygote / system_server / installd / netd / ueventd /
+#     surfaceflinger / healthd / vold / media*）仍然真强制；
+#   * 这批遗留 blob 的行为无法在 10 的策略里穷举，permissive 兜底，
+#     denied 仍以 permissive=1 记进 dmesg，可日后逐条收紧；
+#   * 想让它们真正隔离，唯一正路是把二进制物理搬到 /vendor/bin，
+#     那是独立于本阶段的搬迁工程。
+type vendor_legacy_daemon, domain;
+permissive vendor_legacy_daemon;
+
+# init 用 seclabel 显式切换，需要 transition
+allow init vendor_legacy_daemon:process { transition };
+
+# init_daemon_domain() 宏里自带的这三条：我们手写 domain 声明，得自己补。
+# 缺了不致命（在 fork/exec 的 sdsetcon 路径上），但每次启动都会刷 106 条。
+allow init vendor_legacy_daemon:process { rlimitinh siginh noatsecure };

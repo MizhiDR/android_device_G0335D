@@ -1,0 +1,16 @@
+# ===== 阶段 E: 给电池 sysfs 打标，healthd 才能读 =====
+# genfscon 按 inode 在文件系统内的真实路径前缀匹配，/sys/class/power_supply/*
+# 是符号链接，真正要标的是 /sys/devices/... 下的目标节点。
+# healthd 启动时会遍历 /sys/class/power_supply/*/type 给每个电源分类，
+# 读不到 type 的条目会被整个跳过（充电状态/charge_counter 就丢了）。
+# 所以下面 6 个 power_supply 目录全部标成 sysfs_batteryinfo。
+genfscon sysfs /devices/soc/qpnp-smbcharger-16/power_supply u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/soc/qpnp-fg-17/power_supply u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/soc/6a00000.ssusb/power_supply u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/soc/75b5000.i2c/i2c-7/7-001d/power_supply u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/soc/soc:qcom,bcl/power_supply u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/soc/msm-bcl-14/power_supply u:object_r:sysfs_batteryinfo:s0
+
+# /sys/class/leds 系统里只标了 /class/leds（符号链接那一侧），qpnp 的真实节点
+# 在 /devices/soc/leds-qpnp-25/leds 下，init 写的 red/brightness 就在那里。
+genfscon sysfs /devices/soc/leds-qpnp-25/leds u:object_r:sysfs_leds:s0
