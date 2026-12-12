@@ -467,7 +467,10 @@ PRODUCT_PACKAGES += \
     android.hardware.light@2.0-service \
     android.hardware.vibrator@1.0-service \
     android.hardware.health@1.0-service \
-    android.hardware.gnss@1.0-service
+    android.hardware.gnss@1.0-service \
+    android.hardware.gatekeeper@1.0-service \
+    android.hardware.drm@1.0-service \
+    android.hardware.drm@1.0-impl
 
 # -impl libraries behind the services above.
 PRODUCT_PACKAGES += \
