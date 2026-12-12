@@ -34,6 +34,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <unistd.h>          // [stageC] sleep()/F_OK 不再经私有头隐式带入
 #include <hardware/gps.h>
 #include <cutils/properties.h>
 #include "loc_target.h"

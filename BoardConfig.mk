@@ -272,6 +272,20 @@ WPA_SUPPLICANT_VERSION := VER_0_8_X
 # (sdm::HWCSession::*(hwc2_device*, ...) + GetFunction), it has no hwc_composer_device_1_t.
 TARGET_USES_HWC2 := true
 
+# ---- Project Treble 阶段 C：VNDK 目录 + vndk_lite 运行时 ------------------
+# 为什么需要 BOARD_VNDK_VERSION：ld.config.vndk_lite.txt 的 sphal 命名空间
+# 只从 /system/${LIB}/vndk-sp%VNDK_VER% 查找 VNDK-SP 库（libbase/libutils/
+# libhidlbase/libhidltransport/libc++ 等）。不设 BOARD_VNDK_VERSION 时本树
+# 根本不会生成 vndk-29/vndk-sp-29 目录，被 system 进程 dlopen 的图形
+# SP-HAL（mapper@2.0-impl、gralloc）会解析失败 => 黑屏。
+# 设 current 只为“编出目录”，PlatformVndkVersion()=29 决定目录后缀 -29。
+BOARD_VNDK_VERSION := current
+# 关键：保持 VNDK-lite 运行时。否则 _enforce_vndk_at_runtime=true，会安装
+# 严格版 ld.config.txt，把 vendor 进程挡在 /system/lib 之外 —— 本机 8.1
+# vendor blob 大量 NEEDED system 私有库（libandroid_runtime/libsqlite/
+# libprotobuf/...），那是必然起不来的。
+BOARD_VNDK_RUNTIME_DISABLE := true
+
 # Force javac (disable jack) — jack server is unstable in this build env and
 # breaks lineage-sdk modules (mv: cannot stat classes*.dex). LOS15.1 default
 # ANDROID_COMPILE_WITH_JACK := true causes DEFAULT_JACK_ENABLED := full.

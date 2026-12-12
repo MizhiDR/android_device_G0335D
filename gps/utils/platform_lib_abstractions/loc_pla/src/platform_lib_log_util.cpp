@@ -26,6 +26,7 @@
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 #include "platform_lib_log_util.h"
+#include <sys/time.h>        // [stageC] struct timeval/timezone 需显式包含
 
 char * get_timestamp(char *str, unsigned long buf_size)
 {

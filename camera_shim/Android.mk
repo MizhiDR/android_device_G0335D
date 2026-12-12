@@ -19,7 +19,9 @@ include $(BUILD_SHARED_LIBRARY)
 include $(CLEAR_VARS)
 LOCAL_MODULE := libshim_g0335d_camera
 LOCAL_SRC_FILES := camera_shim.cpp
-LOCAL_SHARED_LIBRARIES := libgui libbinder libutils
+# [stageC] VNDK 下 vendor 模块不能链 vndk_private 的 libgui；本 shim 一个 gui 符号
+# 都不用（只用到 libbinder 的 IServiceManager 与 libutils 的 String16），故移除。
+LOCAL_SHARED_LIBRARIES := libbinder libutils
 LOCAL_MULTILIB := 32
 LOCAL_MODULE_TAGS := optional
 LOCAL_VENDOR_MODULE := true

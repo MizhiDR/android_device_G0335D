@@ -59,6 +59,14 @@ LOCAL_COPY_HEADERS:= \
 
 LOCAL_PRELINK_MODULE := false
 
+# [stageC] copy_headers.mk requires LOCAL_USE_VNDK when BOARD_VNDK_VERSION is set
+ifdef BOARD_VNDK_VERSION
+LOCAL_USE_VNDK := true
+# [stageC] hardware/gps.h
+LOCAL_C_INCLUDES += hardware/libhardware/include
+# [stageC] 统一强制包含兼容头
+LOCAL_CFLAGS += -include device/gree/g0335d/gps/gps_vndk_compat.h
+endif
 include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)
@@ -109,6 +117,14 @@ LOCAL_C_INCLUDES:= \
 LOCAL_PRELINK_MODULE := false
 LOCAL_MODULE_RELATIVE_PATH := hw
 
+# [stageC] copy_headers.mk requires LOCAL_USE_VNDK when BOARD_VNDK_VERSION is set
+ifdef BOARD_VNDK_VERSION
+LOCAL_USE_VNDK := true
+# [stageC] hardware/gps.h
+LOCAL_C_INCLUDES += hardware/libhardware/include
+# [stageC] 统一强制包含兼容头
+LOCAL_CFLAGS += -include device/gree/g0335d/gps/gps_vndk_compat.h
+endif
 include $(BUILD_SHARED_LIBRARY)
 
 endif # not BUILD_TINY_ANDROID

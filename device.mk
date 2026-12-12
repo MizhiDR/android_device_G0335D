@@ -73,6 +73,18 @@ PRODUCT_COPY_FILES += \
 #      full_treble_only() 包裹的 neverallow 被启用。
 PRODUCT_SEPOLICY_SPLIT_OVERRIDE := true
 
+# ---- Project Treble 阶段 C：linker namespaces (VNDK-lite) -----------------
+# 四项 requirement 的第二项。config.mk:669 起：PRODUCT_TREBLE_LINKER_NAMESPACES
+# 默认跟随 PRODUCT_FULL_TREBLE（false），这里单独覆盖为 true。
+# 唯一实际效果（本树）：system/core/rootdir/Android.mk:191 —— 当
+#   _enforce_vndk_at_runtime=false（因 BOARD_VNDK_RUNTIME_DISABLE=true）
+#   && PRODUCT_TREBLE_LINKER_NAMESPACES=true
+# 时把 /system/etc/ld.config.txt 从 ld.config.legacy.txt 换成
+#   ld.config.vndk_lite.txt，即真正建立 system/sphal/vndk 命名空间。
+# 注意：soong_config 里同名变量 Treble_linker_namespaces 无任何 go 代码消费，
+# 不要指望它影响编译期链接，编译期行为由 BOARD_VNDK_VERSION 决定。
+PRODUCT_TREBLE_LINKER_NAMESPACES_OVERRIDE := true
+
 # Device uses high-density artwork where available
 PRODUCT_AAPT_CONFIG := normal
 PRODUCT_AAPT_PREF_CONFIG := xxhdpi
