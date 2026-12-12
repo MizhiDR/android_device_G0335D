@@ -60,6 +60,19 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.sip.voip.xml:system/etc/permissions/android.software.sip.voip.xml \
     frameworks/native/data/etc/handheld_core_hardware.xml:system/etc/permissions/handheld_core_hardware.xml
 
+# ---- Project Treble 阶段 B：sepolicy split -------------------------------
+# config.mk:669 中 PRODUCT_SEPOLICY_SPLIT 默认跟随 PRODUCT_FULL_TREBLE（当前 false）。
+# 这里单独覆盖为 true，只点亮四项 requirement 中的这一项；其余三项
+# (TREBLE_LINKER_NAMESPACES / ENFORCE_VINTF_MANIFEST / NOTICE_SPLIT) 保持 false，
+# 属于阶段 D 的范畴。
+# 生效点：
+#   1) system/sepolicy/Android.mk:233 —— 不再安装单体 /sepolicy 与
+#      vendor_service_contexts；init 走 split 加载路径
+#      (/vendor/etc/selinux/precompiled_sepolicy)。
+#   2) m4 -D target_full_treble=true —— not_full_treble() 包裹的 allow 被移除，
+#      full_treble_only() 包裹的 neverallow 被启用。
+PRODUCT_SEPOLICY_SPLIT_OVERRIDE := true
+
 # Device uses high-density artwork where available
 PRODUCT_AAPT_CONFIG := normal
 PRODUCT_AAPT_PREF_CONFIG := xxhdpi

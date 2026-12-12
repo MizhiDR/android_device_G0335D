@@ -517,6 +517,8 @@ on boot
 
 #fingerprint service
 service fingerprintd /system/bin/fingerprintd
+    # Treble 阶段 B：指纹 8.1 方案停用（gx_fpd 跨 vendor/system 边界）
+    disabled
     class late_start
     user system
     group input

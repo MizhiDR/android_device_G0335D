@@ -1,0 +1,12 @@
+# ---- Project Treble 阶段 B：vendor 域访问自身分区 ------------------------
+# public/domain.te:156 的 not_full_treble() 块在 split 模式下不再编入策略，
+# 它原本给所有域开放 vendor_file 与 system_file。其中：
+#   * 「vendor 域读 vendor 分区」是 Treble 允许的边界内行为 -> 这里补回。
+#   * 「vendor 域读 system 分区」属跨边界 -> 保持禁止，不补。
+# 数据依据：split 前后 vendor_sepolicy.cil 的差异为 vendor_file 64 条、
+# system_file 33 条，涉及 32 个 hal_* 域（bluetooth/gnss/sensors/light/…）。
+# 注意不要加 ioctl：private/domain.te 的 neverallowxperm 禁止对普通文件类型
+# 做 ioctl。
+allow { domain -coredomain -appdomain } vendor_file:dir { getattr search open read };
+allow { domain -coredomain -appdomain } vendor_file:file { getattr open read execute map };
+allow { domain -coredomain -appdomain } vendor_file:lnk_file { getattr read open };

@@ -1,1 +1,5 @@
-allow location permission_service:service_manager find;
+# Treble 阶段 B：qcom 原版 device/qcom/sepolicy-legacy-um/vendor/common/location.te
+# 里这行本来就是注释状态（改用 fwk_sensor_hwservice），是 15.1 移植时又加回来的。
+# split 模式下 vendor 域对 system servicemanager 的 find 属违规
+# (public/domain.te:645)，这里同步注释，保持与 qcom 原版一致。
+#allow location permission_service:service_manager find;
