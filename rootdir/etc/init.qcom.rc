@@ -1428,11 +1428,13 @@ on property:sys.dbg.coresight.enable=1
 on property:sys.dbg.coresight.enable=0
     write /persist/coresight/enable 0
 
-service qseeproxydaemon /system/vendor/bin/qseeproxydaemon
-    class late_start
-    user system
-    group system
-    writepid /dev/cpuset/system-background/tasks
+# [stageJ] 停用 qseeproxydaemon：7.1 blob 通过 libandroid_runtime 引用
+# killProcessGroup，该符号在 Android 10 已移除，每 5s exited with status 1。
+# service qseeproxydaemon /system/vendor/bin/qseeproxydaemon
+#     class late_start
+#     user system
+#     group system
+#     writepid /dev/cpuset/system-background/tasks
 
 # gx_fpd is started from /vendor/etc/init/00_gx_fpd.rc (vendor repo)
 
@@ -1508,15 +1510,17 @@ on post-fs-data
     chown root wifi /dev/rfkill
     chmod 0660 /dev/rfkill
 
-# ---- G0335D: 开机 WiFi 重试 ------------------------------------------------
+# ---- G0335D: 开机 WiFi 重试（已迁出本文件）---------------------------------
 # 首次 setWifiEnabled 时 HAL 的 insmod 尚未完成 -> configureChip error 9 ->
-# ClientMode unexpected failure -> 框架把 WiFi 关回 disabled。boot 完成后重试。
-service wifi_autoretry /system/bin/sh /system/etc/wifi_autoretry.sh
-    class late_start
-    user root
-    seclabel u:r:vendor_legacy_daemon:s0
-    oneshot
-
+# ClientMode unexpected failure -> 框架把 WiFi 关回 disabled，此后不再自己重试。
+#
+# [stageL] 服务已迁到 vendor 分区：
+#   device/gree/g0335d/prebuilt/init.g0335d.wifi.rc
+#   -> /vendor/etc/init/init.g0335d.wifi.rc   (service g0335d_wifi_retry)
+# 原因：本文件装到 TARGET_ROOT_OUT（boot.img 的 ramdisk），改它必须重打 boot.img；
+# init 同样读 /vendor/etc/init/*.rc，放 vendor 只需重编 vendor 镜像。
+# 旧定义是 user root + u:r:vendor_legacy_daemon:s0，该域下 dumpsys/settings/svc 全被
+# SELinux 拒绝（日志只剩 "state=[] wifi_on=" 空字符串，六轮全空转），所以从未生效。
 # ---- G0335D: modem 上电保持 ----------------------------------------------
 # pm-service 投票链路不可用（8.1 libperipheral_client ABI），改为 init hold
 # /dev/subsys_modem：open() 触发 subsystem_get -> PIL 加载 modem 固件并保持上电。

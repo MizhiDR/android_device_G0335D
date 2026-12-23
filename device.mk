@@ -223,9 +223,17 @@ PRODUCT_PACKAGES += \
     qcom.fmradio
 
 # GPS
+# [stageJ] gnss service 走 passthrough，需要 android.hardware.gnss@1.0-impl
+# 提供 IGnss/default；否则报 Could not get passthrough implementation。
 PRODUCT_PACKAGES += \
     gps.msm8996 \
+    android.hardware.gnss@1.0-impl \
     libcurl
+
+# [stageJ] mm-pp-dpps（service ppd）NEEDED libtinyxml.so，之前缺这个导致每 5s
+# exited with status 1 循环重启。
+PRODUCT_PACKAGES += \
+    libtinyxml
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/gps/etc/flp.conf:system/etc/flp.conf \
@@ -265,18 +273,19 @@ PRODUCT_COPY_FILES += \
 # 本地的 liblight/ 源码模块已移到 /root/g0335d_legacy/liblight：17.1 会给每个
 # 可安装模块写安装规则，留着它就会和下面这条 PRODUCT_COPY_FILES 抢同一目标。
 PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/prebuilt/lights.msm8996.so:system/lib64/hw/lights.msm8996.so
+    $(LOCAL_PATH)/prebuilt/lights.msm8996.so:system/lib64/hw/lights.msm8996.so \
+    $(LOCAL_PATH)/prebuilt/lights.msm8996.so:$(TARGET_COPY_OUT_VENDOR)/lib64/hw/lights.msm8996.so
 
 # Media
 PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/configs/media_codecs.xml:system/etc/media_codecs.xml \
-    $(LOCAL_PATH)/configs/media_codecs_performance.xml:system/etc/media_codecs_performance.xml \
-    $(LOCAL_PATH)/configs/media_profiles.xml:system/etc/media_profiles.xml
+    $(LOCAL_PATH)/configs/media_codecs.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs.xml \
+    $(LOCAL_PATH)/configs/media_codecs_performance.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_performance.xml \
+    $(LOCAL_PATH)/configs/media_profiles.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles.xml
 
 PRODUCT_COPY_FILES += \
-    frameworks/av/media/libstagefright/data/media_codecs_google_audio.xml:system/etc/media_codecs_google_audio.xml \
-    frameworks/av/media/libstagefright/data/media_codecs_google_telephony.xml:system/etc/media_codecs_google_telephony.xml \
-    frameworks/av/media/libstagefright/data/media_codecs_google_video.xml:system/etc/media_codecs_google_video.xml
+    frameworks/av/media/libstagefright/data/media_codecs_google_audio.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_audio.xml \
+    frameworks/av/media/libstagefright/data/media_codecs_google_telephony.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_telephony.xml \
+    frameworks/av/media/libstagefright/data/media_codecs_google_video.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_video.xml
 
 # NFC
 # The G0335D stock system has no NFC HAL or firmware; the hardware is not present.
@@ -399,6 +408,7 @@ PRODUCT_PACKAGES += \
 # HWC workaround
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.hardware.hwcomposer=msm8996 \
+    ro.hardware.lights=msm8996 \
     debug.sf.hw=1 \
     debug.egl.hw=1 \
     persist.sys.ui.hw=true
@@ -413,6 +423,31 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     vendor/gree/g0335d/vendor/lib64/libOpenCL.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libOpenCL.so \
     vendor/gree/g0335d/vendor/lib64/libsdm-disp-vndapis.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libsdm-disp-vndapis.so
+
+# [stageL] SDM 扩展库：暂不启用（2026-12-13 12:43 实测失败）。
+# 试过两份，结果完全相同：8.1 那份（aeced1a3）+ oneplus3 LOS 17.1 那份（5d700bfb，
+# V@ 同代、core/utils 只差 8B/0B）都能加载（日志分别打出 Date: 03/12/18 与 11/13/19），
+# 但 CompManager::Init 里 CreateResourceExtn 一律返回 kErrorNotSupported（Error = 2），
+# composer 反复自杀、整屏黑。⇒ 与扩展库代际无关，问题在我们 core 交给 blob 的
+# HWResourceInfo：blob 读 [x1,#143] 的 bool 去选 sdm.resource.blit / sdm.resource.default，
+# 我们结构体 143 位置落的是另一个字段，于是它要的资源工厂根本没注册。
+# 下一步要先把 HWResourceInfo 的字段偏移算出来（offsetof），或补丁那条 ldrb，再谈启用。
+# PRODUCT_COPY_FILES += \
+#     vendor/gree/g0335d/vendor/lib64/libsdmextension.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libsdmextension.so
+
+# [stageK] mm-pp-dpps（service ppd）：7.1 二进制的 DT_NEEDED 里有 libandroid.so，最终拉进
+# libandroid_runtime.so，在 [vendor] 命名空间下取不到 libprocessgroup 的 C 名 killProcessGroup
+# （VNDK-SP 那份只导出 C++ 名），exec 阶段就 "CANNOT LINK"。可执行文件没有相机那种搭车位，
+# 所以用 patchelf --add-needed 把 libshim_g0335d_processgroup.so 挂进 DT_NEEDED（列表首位）。
+# 打补丁后的副本放在 prebuilt/bin 下，避免重跑 extract-files.sh 时被原始 blob 覆盖。
+# 原始 blob 仍在 vendor/gree/g0335d/proprietary/vendor/bin/，md5 eef0b591...。
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/prebuilt/bin/mm-pp-dpps:$(TARGET_COPY_OUT_VENDOR)/bin/mm-pp-dpps
+
+# [stageR] 传感器 get_process_name() 缺失的修法在 sensors HAL 的 service.rc 里
+# （setenv LD_PRELOAD /vendor/lib64/libcutils_compat.so）。曾试过用 patchelf 把 shim
+# 挂进 libizat_core.so 的 DT_NEEDED，patchelf 0.10 会把 PHDR 挪出第一个 PT_LOAD，
+# bionic 直接拒绝加载（loaded phdr not in loadable segment），故放弃该路线。
 
 # SF queryDisplayProperties workaround
 PRODUCT_PROPERTY_OVERRIDES += \
@@ -481,6 +516,7 @@ PRODUCT_PACKAGES += \
     android.hardware.camera.provider@2.4-external-service \
     libshim_camera \
     libshim_g0335d_camera \
+    libshim_g0335d_processgroup \
     android.hardware.bluetooth@1.0 \
     android.hidl.base@1.0 \
     android.hidl.manager@1.0

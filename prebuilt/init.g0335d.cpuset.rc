@@ -1,0 +1,27 @@
+# G0335D: 3.18 内核开启 CONFIG_CPUSETS 后的补偿
+#
+# 1) 本内核 NR_CPUS=8，root cgroup 的 cpus 报 "0-7"，但本机只有 CPU0-3。
+#    AOSP init.rc 的 `copy /dev/cpuset/cpus .../cpus` 会把 "0-7" 写进子组，
+#    内核返回 EINVAL，子组 cpus 保持为空；接着 init 往
+#    /dev/cpuset/*/tasks 写 pid 就会得到 ENOSPC（cpuset 空组拒绝挂任务）。
+#    这里在 on init 里显式写 0-3，覆盖上面那步失败的 copy。
+# 2) camera-daemon 组原本由 init.qcom.power.rc 的 on boot 段创建，那份 rc 在
+#    ramdisk 里且该段未生效，camera 相关服务 writepid 时目录不存在
+#    （No such file or directory）。这里在 on init 补建。
+#
+# on init 的执行时机在 SetupCgroups（2.18s）之后、class_start core（5.5s）之前。
+
+on init
+    write /dev/cpuset/cpus 0-3
+    write /dev/cpuset/mems 0
+    write /dev/cpuset/foreground/cpus 0-3
+    write /dev/cpuset/background/cpus 0-3
+    write /dev/cpuset/system-background/cpus 0-3
+    write /dev/cpuset/restricted/cpus 0-3
+    write /dev/cpuset/top-app/cpus 0-3
+
+    mkdir /dev/cpuset/camera-daemon 0775 system system
+    write /dev/cpuset/camera-daemon/cpus 0-3
+    write /dev/cpuset/camera-daemon/mems 0
+    chown system system /dev/cpuset/camera-daemon/tasks
+    chmod 0664 /dev/cpuset/camera-daemon/tasks

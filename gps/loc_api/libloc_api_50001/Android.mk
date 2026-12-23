@@ -115,7 +115,10 @@ LOCAL_C_INCLUDES:= \
     $(TARGET_OUT_HEADERS)/libloc_pla
 
 LOCAL_PRELINK_MODULE := false
+# [stageJ] gnss 是 vendor 域 HAL，必须落在 /vendor/lib(64)/hw。
+# multiarch 构建不允许 LOCAL_MODULE_PATH，改用 PROPRIETARY + RELATIVE_PATH。
 LOCAL_MODULE_RELATIVE_PATH := hw
+LOCAL_PROPRIETARY_MODULE := true
 
 # [stageC] copy_headers.mk requires LOCAL_USE_VNDK when BOARD_VNDK_VERSION is set
 ifdef BOARD_VNDK_VERSION

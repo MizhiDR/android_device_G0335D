@@ -37,3 +37,21 @@
 /(vendor|system/vendor)/lib(64)?/libimsmedia_jni\.so   u:object_r:vendor_public_lib_file:s0
 /(vendor|system/vendor)/lib(64)?/libQtiTether\.so      u:object_r:vendor_public_lib_file:s0
 /(vendor|system/vendor)/lib(64)?/libqmi\.so            u:object_r:vendor_public_lib_file:s0
+
+# [stageG] QMI/DS 库族：tether/IMS 在 app 域 dlopen，FULL_TREBLE 下
+# vendor_file 不可读（public/app.te:91 的 not_full_treble 规则被丢弃），
+# 故标为 vendor_public_lib_file（domain.te:1024 豁免清单内）。
+/(vendor|system/vendor)/lib(64)?/libqmi_cci\.so          u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libqmi_client_helper\.so u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libqmi_client_qmux\.so   u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libqmi_common_so\.so     u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libqmi_csi\.so           u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libqmi_encdec\.so        u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libqmiservices\.so       u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libsmemlog\.so           u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libidl\.so               u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libdsutils\.so           u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libdsi_netctrl\.so       u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libnetmgr\.so            u:object_r:vendor_public_lib_file:s0
+/(vendor|system/vendor)/lib(64)?/libnetmgr_common\.so     u:object_r:vendor_public_lib_file:s0
+

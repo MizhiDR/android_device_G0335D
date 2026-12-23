@@ -18,10 +18,12 @@ include $(BUILD_SHARED_LIBRARY)
 # the same, which keeps it mapped before the HAL probes dual camera support.
 include $(CLEAR_VARS)
 LOCAL_MODULE := libshim_g0335d_camera
-LOCAL_SRC_FILES := camera_shim.cpp
+LOCAL_SRC_FILES := camera_shim.cpp compat_shim.cpp
 # [stageC] VNDK 下 vendor 模块不能链 vndk_private 的 libgui；本 shim 一个 gui 符号
 # 都不用（只用到 libbinder 的 IServiceManager 与 libutils 的 String16），故移除。
-LOCAL_SHARED_LIBRARIES := libbinder libutils
+# [stageK] compat_shim.cpp 提供 libandroid_runtime 在 [vendor] 命名空间下取不到的 C 符号
+# （libprocessgroup 的 5 个 + libcutils 的 4 个 qtaguid_*），转发到 VNDK-SP 的 C++ 实现。
+LOCAL_SHARED_LIBRARIES := libbinder libutils liblog libdl
 LOCAL_MULTILIB := 32
 LOCAL_MODULE_TAGS := optional
 LOCAL_VENDOR_MODULE := true

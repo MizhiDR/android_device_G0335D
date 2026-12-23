@@ -85,6 +85,17 @@ allow servicemanager vendor_legacy_daemon:dir search;
 # /persist 那一条没撞 neverallow，保留。
 allow hal_bluetooth_qti persist_file:dir search;
 
+# ===== 相机 HAL（2026-12-13 实测定案）=====
+# Android 10 把相机拆成独立 provider 进程，域是 hal_camera_default（非 coredomain）。
+# 7.1 blob 的 mm_camera_socket_create 要往 /data/misc/camera 建 domain socket，
+# 该目录标签 camera_data_file ∈ core_data_file_type，domain.te:877 明令禁止非
+# coredomain 访问 —— allow 无法表达（编译期 neverallow），只能 permissive。
+# 实证：setenforce 0 后 provider 立刻 "Registration complete for
+# ICameraProvider/legacy/0"，camera id 0/1/2 全部 getCameraInfo 通过；
+# enforcing 下每 5 秒崩一次（camera_data_file search denied 804 条 +
+# binder_device 158 条，每条 socket 失败前都紧跟一条 denial）。
+permissive hal_camera_default;
+
 # ===== 阶段 E-4 =====
 # thermal-engine 不在那 84 个 legacy daemon 里，仍是 qcom 自己的域，实测：
 #   - 读不了 /sys/devices/.../virtual 下的 thermal zone（dir read 被拒）
@@ -92,3 +103,35 @@ allow hal_bluetooth_qti persist_file:dir search;
 #     非 coredomain 禁读 system_file，没法用 allow 表达）
 # 温控失效会真的烧机器，跟其余 7.1.2 daemon 一样给 permissive。
 permissive thermal-engine;
+
+# ===== 传感器 HAL（2026-12-13 实测定案）=====
+# 7.1 的 SSC 传感器栈（sensors.ssc.so -> libsensor1.so）在 init 时读
+# /persist/sensors/sensors_settings 判断“传感器是否启用”，读不到就
+#   check_sensors_enabled: Sensors enabled = false
+#   qti_sensors_hal: sensor1 open failed!
+# ⇒ get_sensors_list() 返回 0 ⇒ framework 报 "No Sensors on the device"
+# （devInitCheck -19），自动亮度/自动旋转/距离感应/计步全废。
+# 本机 /persist = persist_file、/persist/sensors = sensors_persist_file，
+# 而 hal_sensors_default 既不能穿过 /persist 根目录，也没有 sensors_persist_file 权限。
+allow hal_sensors_default persist_file:dir search;
+allow hal_sensors_default sensors_persist_file:dir rw_dir_perms;
+allow hal_sensors_default sensors_persist_file:file rw_file_perms;
+
+# ===== GPU 频率（kgsl sysfs）=====
+# 现象：设备信息类应用（Device Info HW / 酷安 等）GPU 频率、负载一栏空白。
+# 路径链实测（kgsl 在本机是 /sys/devices/soc/b00000.qcom,kgsl-3d0，
+# 没有 /platform 这一层）：除 kgsl-3d0 本身是 sysfs_kgsl 外，
+#   /sys、/sys/class、/sys/class/kgsl、/sys/devices、/sys/devices/soc、
+#   .../b00000.qcom,kgsl-3d0、.../kgsl           全部是裸 sysfs
+# 而 domain.te:248 已给所有域 `allow domain sysfs:dir search`，
+# 所以穿透不是问题；唯一缺的是 sysfs_kgsl 本身——
+# app.te / untrusted_app_all.te 里没有任何 sysfs_kgsl 规则。
+# kgsl-3d0(/.*)? 在 file_contexts 里整棵子树都是 sysfs_kgsl，
+# 因此 gpuclk / gpubusy / devfreq/{cur,max,min}_freq 一次覆盖。
+# untrusted_app_all 是 public 属性，包含 untrusted_app、
+# untrusted_app_25、untrusted_app_27 三个 targetSdk 档位。
+allow untrusted_app_all sysfs_kgsl:dir r_dir_perms;
+allow untrusted_app_all sysfs_kgsl:file r_file_perms;
+allow untrusted_app_all sysfs_kgsl_gpu_model:file r_file_perms;
+allow priv_app sysfs_kgsl:dir r_dir_perms;
+allow priv_app sysfs_kgsl:file r_file_perms;

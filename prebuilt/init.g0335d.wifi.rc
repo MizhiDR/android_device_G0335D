@@ -1,0 +1,16 @@
+# G0335D [stageL] 开机 WiFi 自动重连
+#
+# 为什么放在 vendor 分区：ramdisk 里那份 init.qcom.rc 装到 TARGET_ROOT_OUT（boot.img），
+# 改它必须重打 boot.img；而 init 读 /vendor/etc/init/*.rc，服务声明放这里就跟着 vendor 走。
+#
+# 为什么必须跑在 shell 域：脚本要调 dumpsys / svc，旧服务用的 vendor_legacy_daemon 域
+# 对 system_server 的 binder 调用全被拒（日志里只剩 "state=[] wifi_on=" 这种空字符串），
+# 六轮全是空操作。sepolicy private/init.te:19 有 domain_trans(init, shell_exec, shell)，
+# init exec /system/bin/sh 时转入 shell 域是合法的，能力与 adb shell 相同（实测
+# dumpsys wifi / ip -4 addr / svc wifi 均可用）。
+
+service g0335d_wifi_retry /system/bin/sh /system/etc/wifi_autoretry.sh
+    class late_start
+    user shell
+    seclabel u:r:shell:s0
+    oneshot
