@@ -13,6 +13,7 @@ allow init sysfs_slpi:file open;
 allow init sysfs_poweron_alarm:file { open write setattr };
 allow init sysfs_devices_system_cpu:file write;
 allow init sysfs_bluetooth_writable:file setattr;
+allow init sysfs_wlan_fwpath:file setattr;
 allow init sysfs_leds:file { open write setattr };
 allow init proc:file write;
 allow init socket_device:sock_file { create setattr };

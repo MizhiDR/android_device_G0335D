@@ -104,3 +104,13 @@ packages/apps/SetupWizard
     "Unfortunately, Setup Wizard has stopped" right after the wizard ended.
     Cosmetic on an already provisioned device (user_setup_complete=1), but it
     shows up in the crash buffer on every re-run of the exit activity.
+
+frameworks/opt/net/wifi  (LOS 17.1)
+    0009-frameworks-wifi-in-kernel-builtin-driver.patch
+    libwifi_hal/wifi_hal_common.cpp: for the in-kernel qcacld WLAN build
+    (CONFIG_QCA_CLD_WLAN=y, no wlan.ko): wifi_load_driver() writes "sta" to
+    /sys/module/wlan/parameters/fwpath, which is the only trigger for
+    fwpath_changed_handler -> kickstart_driver -> hdd_driver_init(); the call
+    returns only after wlan0 is registered.  Also keeps the older 17.1 fixes
+    (EEXIST from finit_module treated as loaded, wifi_unload_driver() no
+    longer rmmods so the half-dead module entry never strands WiFi).

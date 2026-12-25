@@ -1179,8 +1179,7 @@ service wifi_fccutild /system/bin/wifi_fccutild
     disabled
     oneshot
 
-on property:wifi.fccutild.load.qcacld=true
-    insmod /system/lib/modules/qca_cld/qca_cld_wlan.ko con_mode=5
+# 20261225: WLAN 已内置内核，无 qca_cld_wlan.ko 可 insmod（FTM 模式改走 con_mode 参数）
 
 service cnss_diag /system/bin/cnss_diag -q -f
     seclabel u:r:vendor_legacy_daemon:s0
@@ -1530,9 +1529,5 @@ service modem_power_hold /system/bin/sh /system/etc/modem_hold.sh
     group system radio
     seclabel u:r:vendor_legacy_daemon:s0
 
-# ---- G0335D: wlan.driver.status 守护 --------------------------------------
-# 模块卸载不掉，HAL 却把属性写成 unloaded；不守护就会 EEXIST 打不开 WiFi。
-service wlan_status_keep /system/bin/sh /system/etc/wlan_keep.sh
-    class core
-    user root
-    seclabel u:r:vendor_legacy_daemon:s0
+# ---- G0335D: wlan.driver.status 守护（20261225 内置 WLAN 后停用）----------
+# 驱动内置后不会出现「模块条目残留导致 EEXIST」，无需守护。

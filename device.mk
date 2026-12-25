@@ -341,7 +341,6 @@ PRODUCT_PACKAGES += \
 # G0335D runtime helpers (system/etc, driven by services in init.qcom.rc)
 PRODUCT_PACKAGES += \
     wifi_autoretry.sh \
-    wlan_keep.sh \
     modem_hold.sh
 
 # RIL

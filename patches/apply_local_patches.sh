@@ -34,5 +34,6 @@ apply packages/apps/SetupWizard 0005-setupwizard-receiver-guard.patch
 apply frameworks/base           0006-framework-res-allow-overlay-extra-resources.patch
 apply vendor/gree/g0335d        0007-vendor-ship-location-dr-blobs.patch
 apply hardware/interfaces       0008-ir-match-gree-remoteir-ids.patch
+apply frameworks/opt/net/wifi   0009-frameworks-wifi-in-kernel-builtin-driver.patch
 
 echo "all local patches in place"

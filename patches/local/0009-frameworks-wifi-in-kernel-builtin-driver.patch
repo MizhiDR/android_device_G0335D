@@ -1,0 +1,98 @@
+diff --git a/libwifi_hal/wifi_hal_common.cpp b/libwifi_hal/wifi_hal_common.cpp
+index 0d8e0fb..4b762cc 100644
+--- a/libwifi_hal/wifi_hal_common.cpp
++++ b/libwifi_hal/wifi_hal_common.cpp
+@@ -16,6 +16,7 @@
+ 
+ #include "hardware_legacy/wifi.h"
+ 
++#include <errno.h>
+ #include <fcntl.h>
+ #include <stdlib.h>
+ #include <unistd.h>
+@@ -45,7 +46,12 @@ extern "C" int delete_module(const char *, unsigned int);
+ static const char DRIVER_PROP_NAME[] = "wlan.driver.status";
+ static bool is_driver_loaded = false;
+ #ifdef WIFI_DRIVER_MODULE_PATH
++// G0335D: DRIVER_MODULE_NAME 只被 WIFI_DRIVER_STATE_CTRL_PARAM 分支里的 rmmod()
++// 使用；本机走 module_path（finit_module），该分支不编译，留着会触发
++// -Werror,-Wunused-const-variable。与 rmmod 用法一起加上同样的条件。
++#ifdef WIFI_DRIVER_STATE_CTRL_PARAM
+ static const char DRIVER_MODULE_NAME[] = WIFI_DRIVER_MODULE_NAME;
++#endif
+ static const char DRIVER_MODULE_TAG[] = WIFI_DRIVER_MODULE_NAME " ";
+ static const char DRIVER_MODULE_PATH[] = WIFI_DRIVER_MODULE_PATH;
+ static const char DRIVER_MODULE_ARG[] = WIFI_DRIVER_MODULE_ARG;
+@@ -164,7 +170,13 @@ int wifi_load_driver() {
+     return 0;
+   }
+ 
+-  if (insmod(DRIVER_MODULE_PATH, DRIVER_MODULE_ARG) < 0) return -1;
++  if (insmod(DRIVER_MODULE_PATH, DRIVER_MODULE_ARG) < 0) {
++    // G0335D: qcacld 的 module_exit 会执行，但内核不移除模块条目，之后每次
++    // finit_module 必然返回 EEXIST。EEXIST 的唯一含义就是「模块已在内核中」，
++    // 与「加载成功」等价；原样返回 -1 会让 WiFi 永久打不开，只能重启。
++    if (errno != EEXIST) return -1;
++    PLOG(WARNING) << "Driver module already present (EEXIST), treat as loaded";
++  }
+ #endif
+ 
+ #ifdef WIFI_DRIVER_STATE_CTRL_PARAM
+@@ -185,39 +197,34 @@ int wifi_load_driver() {
+ #endif
+     return -1;
+   }
++#endif
++#ifndef WIFI_DRIVER_MODULE_PATH
++  // G0335D builtin: qcacld 编进内核(CONFIG_QCA_CLD_WLAN=y)时 hdd_module_init()
++  // 只 return 0，真正的驱动初始化(hdd_driver_init)只由写 fwpath 触发
++  // (fwpath_changed_handler -> kickstart_driver)。没有模块可 insmod，所以
++  // 在框架打开 WiFi 调用 wifi_load_driver() 时主动写一次 fwpath；
++  // 写完返回时 wlan0 已注册（hdd_hif_register_driver 内同步等待启动完成）。
++  // 开/关重复调用安全：fwpath 相同且驱动已在时 kernel 侧直接 no-op。
++  if (wifi_change_fw_path(WIFI_DRIVER_FW_PATH_STA) < 0) {
++    PLOG(ERROR) << "Failed to trigger builtin wlan driver via fwpath";
++    return -1;
++  }
+ #endif
+   is_driver_loaded = true;
+   return 0;
+ }
+ 
+ int wifi_unload_driver() {
++  // G0335D: 内核里 wlan.ko 的 module_exit 会跑，模块条目却留在 /proc/modules，
++  // 结果是「驱动已死、模块还在」，下次 finit_module 必然 EEXIST，只能重启恢复。
++  // 改为 Android 11+ 的 driver-in-kernel 模式：模块常驻，关闭 WiFi 只由 HAL
++  // 侧删除 iface/vdev，不再触碰内核模块；驱动由 init 在开机时一次性加载。
+   if (!is_wifi_driver_loaded()) {
+     return 0;
+   }
+-#ifdef WIFI_DRIVER_MODULE_PATH
+-  if (rmmod(DRIVER_MODULE_NAME) == 0) {
+-    int count = 20; /* wait at most 10 seconds for completion */
+-    while (count-- > 0) {
+-      if (!is_wifi_driver_loaded()) break;
+-      usleep(500000);
+-    }
+-    usleep(500000); /* allow card removal */
+-    if (count) {
+-      return 0;
+-    }
+-    return -1;
+-  } else
+-    return -1;
+-#else
+-#ifdef WIFI_DRIVER_STATE_CTRL_PARAM
+-  if (is_wifi_driver_loaded()) {
+-    if (wifi_change_driver_state(WIFI_DRIVER_STATE_OFF) < 0) return -1;
+-  }
+-#endif
+-  is_driver_loaded = false;
+-  property_set(DRIVER_PROP_NAME, "unloaded");
++  is_driver_loaded = true;
++  property_set(DRIVER_PROP_NAME, "ok");
+   return 0;
+-#endif
+ }
+ 
+ const char *wifi_get_fw_path(int fw_type) {
