@@ -136,3 +136,14 @@ allow untrusted_app_all sysfs_kgsl:file r_file_perms;
 allow untrusted_app_all sysfs_kgsl_gpu_model:file r_file_perms;
 allow priv_app sysfs_kgsl:dir r_dir_perms;
 allow priv_app sysfs_kgsl:file r_file_perms;
+
+# ===== 音频 ACDB（2026-12-26 实测定案）=====
+# 现象：完全无声。7.1 音频 HAL(libacdbloader.so) 固定从 /etc/acdbdata（即
+# /system/etc/acdbdata，标签 system_file）读 MTP_*.acdb；hal_audio_default 是
+# 非 coredomain，domain.te:1030 禁止读 system_file，读文件全部 EACCES ->
+#   ACDB-LOADER: Error initializing ACDB returned = -1
+#   ACDB initialization failed -> send_afe_cal_type cal_block not found ->
+#   q6asm_send_cal: cal_block is NULL（DSP 没拿到校准，无声）。
+# 库内路径写死 /etc/acdbdata（vendor/etc 那份它不看），且 allow 无法表达，
+# 只能给 hal_audio_default 开 permissive（与 camera/thermal/rild 同处理）。
+permissive hal_audio_default;
