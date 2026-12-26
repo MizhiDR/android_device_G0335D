@@ -114,3 +114,13 @@ frameworks/opt/net/wifi  (LOS 17.1)
     returns only after wlan0 is registered.  Also keeps the older 17.1 fixes
     (EEXIST from finit_module treated as loaded, wifi_unload_driver() no
     longer rmmods so the half-dead module entry never strands WiFi).
+
+hardware/interfaces  (LOS 17.1)
+    0010-hardware-interfaces-fingerprint-binder-thread-pool.patch
+    biometrics/fingerprint/2.1/default: add libbinder to the Soong module and
+    call ProcessState::self()->startThreadPool() in main().  The Goodix 7.1
+    fingerprint HAL loaded by this service uses /dev/binder (not hwbinder)
+    for its callbacks, so without a binder thread pool the ACQUIRED /
+    ENROLL_RESULT one-way transactions pile up in the kernel and the
+    framework never receives them.  Same fix as 0001 above, ported from
+    Android.mk to Android.bp for LineageOS 17.1.

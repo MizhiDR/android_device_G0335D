@@ -147,3 +147,12 @@ allow priv_app sysfs_kgsl:file r_file_perms;
 # 库内路径写死 /etc/acdbdata（vendor/etc 那份它不看），且 allow 无法表达，
 # 只能给 hal_audio_default 开 permissive（与 camera/thermal/rild 同处理）。
 permissive hal_audio_default;
+
+# ===== 指纹（20261226 启用 8.1 Goodix 方案）=====
+# 7.1 的 fingerprint.qcom.so 用 libfp_client 走 /dev/binder 连 gx_fpd 提供的
+# goodix.fp；gx_fpd 本身也要注册到 system servicemanager。两者都撞
+# FULL_TREBLE 的 binder neverallow（gx_fpd.te 里已挂 binder_in_vendor_violators
+# 让编译通过），剩余零散权限（dac_override/tee/ion/gf_data 等）与
+# camera/thermal/rild 一样先以 permissive 运行。
+permissive gx_fpd;
+permissive hal_fingerprint_default;

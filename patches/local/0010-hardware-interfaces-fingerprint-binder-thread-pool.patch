@@ -1,0 +1,36 @@
+diff --git a/biometrics/fingerprint/2.1/default/Android.bp b/biometrics/fingerprint/2.1/default/Android.bp
+index b12ce61..d904447 100644
+--- a/biometrics/fingerprint/2.1/default/Android.bp
++++ b/biometrics/fingerprint/2.1/default/Android.bp
+@@ -14,6 +14,7 @@ cc_binary {
+         "liblog",
+         "libhidlbase",
+         "libhidltransport",
++        "libbinder",
+         "libhardware",
+         "libutils",
+         "android.hardware.biometrics.fingerprint@2.1",
+diff --git a/biometrics/fingerprint/2.1/default/service.cpp b/biometrics/fingerprint/2.1/default/service.cpp
+index edfaac4..eb79ae5 100644
+--- a/biometrics/fingerprint/2.1/default/service.cpp
++++ b/biometrics/fingerprint/2.1/default/service.cpp
+@@ -17,6 +17,7 @@
+ #define LOG_TAG "android.hardware.biometrics.fingerprint@2.1-service"
+ 
+ #include <android/log.h>
++#include <binder/ProcessState.h>
+ #include <hidl/HidlSupport.h>
+ #include <hidl/HidlTransportSupport.h>
+ #include <android/hardware/biometrics/fingerprint/2.1/IBiometricsFingerprint.h>
+@@ -30,6 +31,11 @@ using android::hardware::joinRpcThreadpool;
+ using android::sp;
+ 
+ int main() {
++    // 20261226: Goodix 7.1 HAL(libfp_client) 用 /dev/binder 注册回调对象，
++    // gx_fpd 把 ACQUIRED/ENROLL_RESULT 以 oneway 事务推回来；HIDL 只泵
++    // /dev/hwbinder，进程里没有 /dev/binder 线程池的话回调全部积在内核队列，
++    // 框架永远收不到结果（8.1 上实测 pending async transaction 66 条）。
++    android::ProcessState::self()->startThreadPool();
+     android::sp<IBiometricsFingerprint> bio = BiometricsFingerprint::getInstance();
+ 
+     configureRpcThreadpool(1, true /*callerWillJoin*/);
