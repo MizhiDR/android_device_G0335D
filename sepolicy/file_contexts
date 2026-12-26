@@ -55,3 +55,7 @@
 /(vendor|system/vendor)/lib(64)?/libnetmgr\.so            u:object_r:vendor_public_lib_file:s0
 /(vendor|system/vendor)/lib(64)?/libnetmgr_common\.so     u:object_r:vendor_public_lib_file:s0
 
+# TimeService（system_app 域）启动时 dlopen 厂商库 /vendor/lib64/libTimeService.so。
+# FULL_TREBLE 下 appdomain 不能读普通 vendor_file；标成 same_process_hal_file
+# 后 app.te 对 appdomain 的 read/map 规则生效，避免开机 UnsatisfiedLinkError。
+/(vendor|system/vendor)/lib(64)?/libTimeService\.so   u:object_r:same_process_hal_file:s0
