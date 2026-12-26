@@ -156,3 +156,16 @@ permissive hal_audio_default;
 # camera/thermal/rild 一样先以 permissive 运行。
 permissive gx_fpd;
 permissive hal_fingerprint_default;
+
+
+# ===== GNSS / 位置（20261226）=====
+# gnss 1.0-impl / flp / izat 仍是 8.1 时代的厂商 blob：
+#   * 硬编码读 /etc/{gps,flp,izat}.conf 和 /etc/data/dsi_config.xml；A10 下 /etc
+#     指向 /system/etc（system_file），非 coredomain 读 system_file 撞
+#     public/domain.te 的 full_treble_only neverallow，allow 写不出来；
+#   * 往 /data/misc/location（system_data_file ∈ core_data_file_type）写状态，
+#     同样撞非 coredomain 的 neverallow；
+#   * loc_launcher 由 vendor_legacy_daemon 承载（本已 permissive）。
+# 与 audio/camera/thermal/rild 同一性质，先给 permissive；denied 仍会在 dmesg
+# 留 permissive=1 记录，后续可逐条收紧。
+permissive hal_gnss_default;

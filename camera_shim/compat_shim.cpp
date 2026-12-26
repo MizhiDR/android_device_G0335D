@@ -29,6 +29,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
+#include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -200,41 +201,31 @@ extern "C" int qtaguid_deleteTagData(int tag, uid_t uid) {
 // and only changes if somebody calls set_process_name(). Reproduce that behaviour
 // (the name is only used for log lines), but read /proc/self/cmdline as a fallback so
 // the value is at least meaningful when the cache was never set.
-extern "C" int get_process_name(char *buf, int len) {
-    if (buf == nullptr || len <= 0) {
-        return -1;
-    }
+// Legacy C ABI: takes no arguments and returns the NUL-terminated process name.
+// (The 2-argument form corrupted the heap when 7.1/8.1 blobs called it; see the
+//  same fix in system/core/libcutils/process_name_compat.cpp.)
+static char compat_process_name[64] = "unknown";
 
-    int fd = open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
-    if (fd >= 0) {
-        ssize_t n = read(fd, buf, static_cast<size_t>(len - 1));
-        close(fd);
-        if (n > 0) {
-            buf[n] = '\0';
-            // cmdline is NUL separated; keep the first token only.
-            for (ssize_t i = 0; i < n; ++i) {
-                if (buf[i] == '\0') {
-                    break;
-                }
-                if (buf[i] == ' ') {
-                    buf[i] = '_';
-                }
+extern "C" const char* get_process_name(void) {
+    if (strcmp(compat_process_name, "unknown") == 0) {
+        int fd = open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
+        if (fd >= 0) {
+            ssize_t n = read(fd, compat_process_name, sizeof(compat_process_name) - 1);
+            close(fd);
+            if (n > 0) {
+                compat_process_name[n] = '\0';
+                // cmdline is NUL separated; keep the first token only.
+                compat_process_name[strcspn(compat_process_name, " ")] = '\0';
             }
-            return 0;
         }
     }
-
-    if (len < 8) {
-        return -1;
-    }
-    const char unknown[] = "unknown";
-    for (int i = 0; i < 8; ++i) {
-        buf[i] = unknown[i];
-    }
-    buf[7] = '\0';
-    return 0;
+    return compat_process_name;
 }
 
-extern "C" void set_process_name(const char *) {
-    // Nothing caches per-process name in this shim; callers only use it for logs.
+extern "C" void set_process_name(const char* new_name) {
+    if (new_name == nullptr) {
+        return;
+    }
+    strncpy(compat_process_name, new_name, sizeof(compat_process_name) - 1);
+    compat_process_name[sizeof(compat_process_name) - 1] = '\0';
 }
